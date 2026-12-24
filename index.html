@@ -64,6 +64,7 @@
   .client #again,.client #lstart,.client #lshare,.client #llink{display:none}
   #llink{font-size:12px;word-break:break-all;user-select:text;-webkit-user-select:text;color:#c9cdb8}
   #invite{display:none}
+  #upd{position:fixed;left:0;right:0;bottom:0;z-index:30;min-width:0;width:100%;background:#e23b3b;color:#fff;box-shadow:none;font-size:15px;padding:12px}
   h1{margin:0;font-size:clamp(36px,11vw,72px);letter-spacing:2px;color:#8fd14a;text-shadow:4px 4px 0 #2c3d14}
   h1 span{color:#e23b3b;text-shadow:4px 4px 0 #4d0f0f}
   h2{margin:0;font-size:clamp(26px,7vw,44px);color:#e23b3b;text-shadow:3px 3px 0 #4d0f0f}
@@ -110,7 +111,8 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v2.1</div>
+  <div id="ver">v2.2</div>
+  <button class="main" id="upd" style="display:none">HAY UNA VERSIÓN NUEVA: TOCA PARA ACTUALIZAR</button>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -778,6 +780,11 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
+const VER='2.2';
+// si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
+function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
+  b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
+checkVersion(); document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion();});
 const FB_URL='https://horda-pixel-default-rtdb.europe-west1.firebasedatabase.app',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 let fdb=null;
 const TS=()=>firebase.database.ServerValue.TIMESTAMP;
@@ -808,10 +815,10 @@ function showLobby(list){ const host=net.role==='host';
 async function hostRoom(fixed){ netStatus(fixed?'Recuperando tu sala '+fixed+'…':'Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
   leaveRoom(); const code=fixed||Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join(''),room=fdb.ref('rooms/'+code);
   net.room=room;net.role='host';net.code=code;net.conns=[];net.nextId=0; LS.set('hp_room',JSON.stringify({code,t:Date.now()}));
-  try{ await room.set({meta:{t:TS(),on:true}}); }
+  try{ await room.set({meta:{t:TS(),on:true,v:VER}}); }
   catch(e){ if(net.room===room){leaveRoom();setState('menu');netStatus('No se pudo crear la sala. Revisa tu conexión y vuelve a intentarlo.');} return; }
   if(net.room!==room)return;
-  listen(fdb.ref('.info/connected'),'value',sn=>{ if(sn.val()===true){ room.child('meta/on').onDisconnect().set(false); room.child('meta').update({on:true,t:TS()}); } });
+  listen(fdb.ref('.info/connected'),'value',sn=>{ if(sn.val()===true){ room.child('meta/on').onDisconnect().set(false); room.child('meta').update({on:true,t:TS(),v:VER}); } });
   listen(room.child('c'),'child_added',sn=>{ const key=sn.key,v=sn.val()||{}; if(net.conns.some(c=>c.key===key))return;
     const cref=room.child('c/'+key),conn={open:true,send:m=>room.child('m').push({to:key,d:JSON.stringify(m)})};
     if(state!=='lobby'||net.conns.length>=3){ conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'}); setTimeout(()=>cref.remove(),2000); return; }
@@ -839,7 +846,8 @@ async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el có
   netStatus('Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
   leaveRoom(); const room=fdb.ref('rooms/'+code); let meta=null;
   try{ meta=(await room.child('meta').get()).val(); }catch(e){ return netStatus('No se pudo conectar con el servidor de salas. Revisa tu conexión y pulsa UNIRSE otra vez.'); }
-  if(!meta)return netStatus('No existe ninguna sala con ese código.');
+  if(!meta){ checkVersion(); return netStatus('No existe ninguna sala con el código '+code+'. Comprueba que los dos tenéis la misma versión (abajo a la izquierda: v'+VER+') y que quien la creó sigue en la pantalla de la sala.'); }
+  if(meta.v&&meta.v!==VER){ checkVersion(); return netStatus('La sala usa la versión v'+meta.v+' y tú la v'+VER+'. Recargad la página los dos para tener la misma.'); }
   const key=room.child('c').push().key,cref=room.child('c/'+key),startKey=room.child('m').push().key; let joined=false;
   net.room=room;net.key=key;net.code=code;net.role='client';
   const fail=t=>{ if(net.room!==room)return; leaveRoom(); setState('menu'); netStatus(t); };
