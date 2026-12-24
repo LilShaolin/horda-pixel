@@ -110,7 +110,7 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v2.0</div>
+  <div id="ver">v2.1</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -617,7 +617,7 @@ function update(dt){ time+=dt;
   parts=parts.filter(p=>p.l>0);
   for(const b of beams)b.l-=dt;beams=beams.filter(b=>b.l>0);
   shake*=Math.pow(.0002,dt);bannerT=Math.max(0,bannerT-dt);
-  if(net.role==='host'){ net.snapT-=dt; if(net.snapT<=0){net.snapT=.066;broadcast(snapshot());} }
+  if(net.role==='host'){ net.snapT-=dt; if(net.snapT<=0){net.snapT=.1;broadcast(snapshot());} }
 }
 
 /* ---------- dibujo ---------- */
@@ -772,15 +772,29 @@ picker('heroes',HEROES,'hp_hero',selHero,h=>h.spr.down.a.toDataURL(),h=>h.desc);
 picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
   x.fillStyle=m.floor;x.fillRect(0,0,N,N);x.fillStyle=m.wall.c[0];for(const[a,b,w,h]of m.walls)x.fillRect(a,b,w,h);return c.toDataURL();});
 
-/* ---------- online: cooperativo con código de sala (WebRTC vía PeerJS) ----------
-   El anfitrión simula la partida y envía el estado ~15 veces/s. Cada invitado mueve su propio
-   personaje en local (sin retardo) y envía posición, puntería y disparo. */
+/* ---------- online: cooperativo con código de sala (Firebase Realtime Database como servidor intermedio) ----------
+   Todos los mensajes pasan por la base de datos, así que funciona entre redes distintas (wifi, datos móviles...).
+   El anfitrión simula la partida y publica el estado ~10 veces/s. Cada invitado mueve su propio personaje en local
+   y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-function broadcast(m){ for(const c of net.conns)if(c.conn.open)try{c.conn.send(m);}catch(_){} }
-function loadPeer(){ return new Promise((ok,no)=>{ if(window.Peer)return ok(); const s=document.createElement('script');
-  s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';s.onload=()=>ok();s.onerror=()=>no(new Error('No se pudo cargar la librería de red. ¿Hay internet?'));document.head.appendChild(s); }); }
-function leaveRoom(){ const p=net.peer; LS.set('hp_room',''); net.role=null;net.peer=null;net.conns=[];net.conn=null;net.code=''; if(p)try{p.destroy();}catch(_){}
+const FB_URL='https://horda-pixel-default-rtdb.europe-west1.firebasedatabase.app',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+let fdb=null;
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+const listen=(ref,evt,fn)=>{ref.on(evt,fn);(net.offs=net.offs||[]).push(()=>ref.off(evt,fn));};
+function loadScript(src){ return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok();
+  s.onerror=()=>no(new Error('No se pudo cargar la librería de red. ¿Hay internet?'));document.head.appendChild(s);}); }
+async function loadNet(){ if(fdb)return;
+  if(!window.firebase||!firebase.database){ await loadScript(FB_SDK+'firebase-app-compat.js'); await loadScript(FB_SDK+'firebase-database-compat.js'); }
+  if(!firebase.apps.length)firebase.initializeApp({databaseURL:FB_URL}); fdb=firebase.database(); }
+function broadcast(m){ if(net.role!=='host'||!net.room)return;
+  try{ if(m.t==='s')net.room.child('s').set(JSON.stringify(m)); else net.room.child('m').push({to:'*',d:JSON.stringify(m)}); }catch(_){} }
+function leaveRoom(){ const was=net.role,room=net.room,key=net.key; LS.set('hp_room',''); clearTimeout(net.hostT);clearTimeout(net.joinT);
+  for(const f of net.offs||[])try{f();}catch(_){}
+  net.offs=[];
+  if(room)try{ if(was==='host'){room.child('meta/on').onDisconnect().cancel();room.remove();}
+               else if(key){const c=room.child('c/'+key);c.onDisconnect().cancel();c.remove();} }catch(_){}
+  net.role=null;net.room=null;net.conns=[];net.conn=null;net.code='';net.key='';
   document.body.classList.remove('client'); }
 function showLobby(list){ const host=net.role==='host';
   if(host){ list=['Tú: '+HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map((c,i)=>'Jugador '+(i+2)+': '+HEROES[c.hero].name));
@@ -789,25 +803,23 @@ function showLobby(list){ const host=net.role==='host';
   $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores) y vuelve a esta pantalla: mientras el juego esté minimizado no pueden entrar. Mapa: '+MAPS[selMap].name+'.':'Esperando a que el anfitrión empiece…';
   $('llink').textContent=host?roomLink():'';
   setState('lobby'); }
-/* La sala conserva su código: si el móvil corta la conexión al minimizar se reconecta con el mismo identificador,
+/* La sala conserva su código: si el móvil corta la conexión al minimizar, Firebase reconecta solo;
    y si el navegador recarga la página se vuelve a abrir la misma sala (durante 30 minutos). */
-const SOFT=['network','disconnected','server-error','socket-error','socket-closed'];
-function keepAlive(peer){ if(net.peer===peer&&!peer.destroyed&&peer.disconnected)try{peer.reconnect();}catch(_){} }
-async function hostRoom(fixed,tries=0){ netStatus(fixed?'Recuperando tu sala '+fixed+'…':'Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
-  leaveRoom(); const code=fixed||Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join(''),peer=new Peer(ROOM+code);
-  net.peer=peer;net.role='host';net.code=code;net.conns=[];net.nextId=0; LS.set('hp_room',JSON.stringify({code,t:Date.now()}));
-  peer.on('open',()=>{ if(net.peer!==peer)return; netStatus(''); if(state==='menu'||state==='lobby')showLobby(); });
-  peer.on('disconnected',()=>setTimeout(()=>keepAlive(peer),600));
-  peer.on('error',e=>{ if(net.peer!==peer)return;
-    if(e.type==='unavailable-id'&&tries<6){ netStatus('Recuperando tu sala '+code+'…'); setTimeout(()=>{if(net.peer===peer)hostRoom(code,tries+1);},2000); return; }   // el servidor aún no ha soltado el código
-    if(SOFT.includes(e.type)){ setTimeout(()=>keepAlive(peer),1500); return; }
-    if(state==='lobby'||state==='menu'){leaveRoom();setState('menu');netStatus('No se pudo crear la sala ('+(e.type||e.message)+'). Revisa tu conexión y vuelve a intentarlo.');} });
-  peer.on('connection',conn=>{ conn.on('open',()=>{ if(net.peer!==peer)return;
-      if(state!=='lobby'||net.conns.length>=3){ try{conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'});}catch(_){} setTimeout(()=>conn.close(),400); return; }
-      const c={conn,id:++net.nextId,hero:0}; net.conns.push(c); showLobby();
-      conn.on('data',d=>hostData(c,d)); conn.on('close',()=>dropConn(c)); conn.on('error',()=>dropConn(c)); }); }); }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.peer)keepAlive(net.peer); });
-addEventListener('online',()=>{ if(net.peer)keepAlive(net.peer); });
+async function hostRoom(fixed){ netStatus(fixed?'Recuperando tu sala '+fixed+'…':'Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
+  leaveRoom(); const code=fixed||Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join(''),room=fdb.ref('rooms/'+code);
+  net.room=room;net.role='host';net.code=code;net.conns=[];net.nextId=0; LS.set('hp_room',JSON.stringify({code,t:Date.now()}));
+  try{ await room.set({meta:{t:TS(),on:true}}); }
+  catch(e){ if(net.room===room){leaveRoom();setState('menu');netStatus('No se pudo crear la sala. Revisa tu conexión y vuelve a intentarlo.');} return; }
+  if(net.room!==room)return;
+  listen(fdb.ref('.info/connected'),'value',sn=>{ if(sn.val()===true){ room.child('meta/on').onDisconnect().set(false); room.child('meta').update({on:true,t:TS()}); } });
+  listen(room.child('c'),'child_added',sn=>{ const key=sn.key,v=sn.val()||{}; if(net.conns.some(c=>c.key===key))return;
+    const cref=room.child('c/'+key),conn={open:true,send:m=>room.child('m').push({to:key,d:JSON.stringify(m)})};
+    if(state!=='lobby'||net.conns.length>=3){ conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'}); setTimeout(()=>cref.remove(),2000); return; }
+    const c={conn,key,id:++net.nextId,hero:clamp(v.hero|0,0,HEROES.length-1)}; net.conns.push(c); showLobby();
+    listen(cref.child('i'),'value',x=>{ const t=x.val(); if(typeof t==='string')try{hostData(c,JSON.parse(t));}catch(_){} });
+    listen(cref.child('q'),'child_added',x=>{ try{hostData(c,JSON.parse(x.val()));}catch(_){} }); });
+  listen(room.child('c'),'child_removed',sn=>{ const c=net.conns.find(c=>c.key===sn.key); if(c){c.conn.open=false;dropConn(c);} });
+  netStatus(''); if(state==='menu'||state==='lobby')showLobby(); }
 function dropConn(c){ const i=net.conns.indexOf(c); if(i<0)return; net.conns.splice(i,1);
   if(state==='lobby')showLobby();
   else{ const pl=players.find(p=>p.id===c.id); if(pl){pl.dead=true;pl.left=true;pl.inp.fire=false;say('Un jugador se ha ido'); if(state==='play'&&players.every(p=>p.dead))gameOver();} } }
@@ -819,31 +831,33 @@ function hostData(c,d){ if(!d||typeof d!=='object')return;
   else if(d.t==='pl'&&state==='play'&&!pl.dead){ P=pl;place(d.i|0);P=me; } }
 function startOnline(){ if(net.role!=='host')return;
   const roster=[{id:0,hero:selHero}].concat(net.conns.map(c=>({id:c.id,hero:c.hero,remote:true})));
+  try{net.room.child('s').set('');}catch(_){}
   net.conns.forEach((c,i)=>{try{c.conn.send({t:'start',map:selMap,id:c.id,k:i+1});}catch(_){}});
   net.snapT=0; newGame(roster); }
 
-async function joinRoom(code,attempt=1){ if(code.length<5)return netStatus('Escribe el código de 5 caracteres de la sala.');
-  netStatus(attempt>1?'Conectando… (intento '+attempt+' de 4)':'Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
-  leaveRoom(); const peer=new Peer(); net.peer=peer; let joined=false;
-  const fail=t=>{ if(net.peer!==peer)return; clearTimeout(timer); leaveRoom(); setState('menu'); netStatus(t); };
-  // si el anfitrión tiene el juego en segundo plano no puede contestar: se reintenta y, si no, se explica
-  const timer=setTimeout(()=>{ if(net.peer!==peer||joined)return;
-    if(attempt<4)joinRoom(code,attempt+1);
-    else fail('No se ha podido entrar. Quien creó la sala debe tener el juego abierto y en pantalla (no minimizado). Pídele que vuelva al juego y pulsa UNIRSE otra vez.'); },9000);
-  peer.on('error',e=>{ if(net.peer!==peer)return;
-    if(SOFT.includes(e.type)){                                   // fallo con el servidor de emparejamiento: ya dentro no afecta; entrando, se reintenta
-      if(joined){setTimeout(()=>keepAlive(peer),1500);return;}
-      if(attempt<4){clearTimeout(timer);netStatus('Reintentando la conexión… (intento '+(attempt+1)+' de 4)');setTimeout(()=>{if(net.peer===peer)joinRoom(code,attempt+1);},1500);return;}
-      return fail('No se pudo conectar con el servidor de salas. Revisa tu conexión (prueba a cambiar entre wifi y datos, o a quitar bloqueadores de anuncios o VPN) y pulsa UNIRSE otra vez.'); }
-    fail(e.type==='peer-unavailable'?'No existe ninguna sala con ese código (o quien la creó tiene el juego cerrado).':'Error de red: '+(e.type||e.message)); });
-  peer.on('disconnected',()=>{ if(joined)setTimeout(()=>keepAlive(peer),600); });
-  peer.on('open',()=>{ if(net.peer!==peer)return; const conn=peer.connect(ROOM+code,{reliable:true});
-    conn.on('open',()=>{ if(net.peer!==peer)return; joined=true;clearTimeout(timer); net.role='client';net.conn=conn;net.code=code;netStatus('');conn.send({t:'hello',hero:selHero}); });
-    conn.on('data',clientData); conn.on('close',()=>{ if(joined)fail('Se ha perdido la conexión con la sala.'); }); }); }
+async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el código de 5 caracteres de la sala.');
+  netStatus('Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
+  leaveRoom(); const room=fdb.ref('rooms/'+code); let meta=null;
+  try{ meta=(await room.child('meta').get()).val(); }catch(e){ return netStatus('No se pudo conectar con el servidor de salas. Revisa tu conexión y pulsa UNIRSE otra vez.'); }
+  if(!meta)return netStatus('No existe ninguna sala con ese código.');
+  const key=room.child('c').push().key,cref=room.child('c/'+key),startKey=room.child('m').push().key; let joined=false;
+  net.room=room;net.key=key;net.code=code;net.role='client';
+  const fail=t=>{ if(net.room!==room)return; leaveRoom(); setState('menu'); netStatus(t); };
+  net.conn={open:true,send:m=>{ if(m.t==='i')cref.child('i').set(JSON.stringify(m)); else cref.child('q').push(JSON.stringify(m)); }};
+  listen(room.child('m').orderByKey().startAt(startKey),'child_added',x=>{ const v=x.val(); if(v&&(v.to==='*'||v.to===key))try{clientData(JSON.parse(v.d));}catch(_){} });
+  listen(room.child('s'),'value',x=>{ const t=x.val(); if(joined&&typeof t==='string'&&t)try{clientData(JSON.parse(t));}catch(_){} });
+  listen(room.child('meta'),'value',x=>{ const v=x.val(); clearTimeout(net.hostT); if(!v)return fail('La sala se ha cerrado.');
+    if(v.on===false){ if(state!=='menu')say('Anfitrión desconectado','Esperando a que vuelva…'); net.hostT=setTimeout(()=>fail('El anfitrión se ha desconectado.'),45000); } });
+  try{ await cref.onDisconnect().remove(); await cref.set({hero:selHero,t:TS()}); }
+  catch(e){ return fail('No se pudo entrar en la sala. Revisa tu conexión y pulsa UNIRSE otra vez.'); }
+  if(net.room!==room)return; joined=true;
+  listen(cref,'value',x=>{ if(!x.exists())fail('Se ha perdido la conexión con la sala.'); });
+  netStatus('Conectado. Esperando al anfitrión…');
+  net.joinT=setTimeout(()=>{ if(net.room===room&&state==='menu')netStatus('Estás en la sala, pero quien la creó no responde: debe tener el juego abierto y en pantalla.'); },8000); }
 function clientData(d){ if(!d||typeof d!=='object'||net.role!=='client')return;
   switch(d.t){
-    case 'lobby': net.code=d.code; showLobby(d.list.map((n,i)=>'Jugador '+(i+1)+': '+n)); break;
-    case 'no':    { const why=d.why; leaveRoom(); setState('menu'); netStatus(why); } break;
+    case 'lobby': clearTimeout(net.joinT); netStatus(''); net.code=d.code; showLobby(d.list.map((n,i)=>'Jugador '+(i+1)+': '+n)); break;
+    case 'no':    { const why=d.why; leaveRoom(); setState('menu'); netStatus(why); } return;
     case 'start': net.myId=d.id; goFull(); newGame([{id:d.id,hero:selHero}],d.map,d.k); break;
     case 's':     if(state==='play'||state==='pause')applySnap(d); break;
     case 'over':  showOver(d.w,d.sc); break;
@@ -897,7 +911,7 @@ function clientUpdate(dt){ time+=dt; if(state==='play')localInput(); else{me.inp
   for(const p of parts){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;} parts=parts.filter(p=>p.l>0);
   for(const b of beams)b.l-=dt; beams=beams.filter(b=>b.l>0);
   shake*=Math.pow(.0002,dt);bannerT=Math.max(0,bannerT-dt);
-  net.sendT-=dt; if(net.sendT<=0&&net.conn&&net.conn.open){ net.sendT=.033;
+  net.sendT-=dt; if(net.sendT<=0&&net.conn&&net.conn.open){ net.sendT=.066;
     try{net.conn.send({t:'i',x:r1(me.x),y:r1(me.y),a:r2(me.a),f:me.inp.fire?1:0,w:me.w,mv:me.moving?1:0});}catch(_){} } }
 </script>
 </body>
