@@ -84,6 +84,8 @@
   <h1>HORDA <span>PÍXEL</span></h1>
   <p class="big" id="fsq">¿Jugar a pantalla completa?</p>
   <button class="main" id="fsyes">PANTALLA COMPLETA</button>
+  <button class="main" id="fsinst" style="display:none">INSTALAR COMO APP</button>
+  <p id="fshint" style="display:none">Instalada se abre a pantalla completa, sin barras ni avisos del navegador.</p>
   <button class="main alt" id="fsno">CONTINUAR SIN ELLA</button>
 </div>
 
@@ -105,7 +107,7 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v1.5</div>
+  <div id="ver">v1.6</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -727,6 +729,11 @@ function toggleFull(){ if(fsEl()){(document.exitFullscreen||document.webkitExitF
   enterFull(); }
 function goFull(){ if(matchMedia('(pointer:coarse)').matches)enterFull(); }
 $('fbtn').onclick=$('fmenu').onclick=$('fpause').onclick=()=>{initAudio();toggleFull();};
+// instalar como app (Android/PC): el navegador avisa con beforeinstallprompt cuando la web es instalable
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('fsinst').style.display='';$('fshint').style.display='';});
+addEventListener('appinstalled',()=>{installEvt=null;$('fsinst').style.display='none';$('fshint').style.display='none';});
+$('fsinst').onclick=()=>{ if(!installEvt)return; installEvt.prompt(); installEvt=null; $('fsinst').style.display='none'; };
 // al abrir en un móvil, lo primero es ofrecer la pantalla completa
 if(matchMedia('(pointer:coarse)').matches&&!standalone()){ const box=$('fsask'),close=()=>box.classList.remove('on'); box.classList.add('on');
   if(!fsReq()){ $('fsq').innerHTML='Este navegador no permite pantalla completa.<br>En iPhone: Compartir → «Añadir a pantalla de inicio»<br>y abre el juego desde ese icono.'; $('fsyes').style.display='none'; $('fsno').textContent='CONTINUAR'; }
