@@ -6,6 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#14160f">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <title>Horda Píxel</title>
 <style>
   :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
@@ -17,9 +21,13 @@
   .hud{display:none}.playing .hud{display:flex}
   #pbtn{position:fixed;top:calc(10px + var(--st));right:calc(10px + var(--sr));z-index:5;width:44px;height:40px;
     align-items:center;justify-content:center;border:3px solid #f1ead2;background:#23261b;color:#f1ead2;font:700 16px inherit;padding:0}
+  #fbtn{position:fixed;top:calc(10px + var(--st));right:calc(60px + var(--sr));z-index:5;width:44px;height:40px;align-items:center;justify-content:center;
+    border:3px solid #f1ead2;background:#23261b;color:#f1ead2;padding:0}
+  #fbtn svg{width:20px;height:20px;display:block}
+  .nofs #fbtn,.nofs #fmenu{display:none!important}
   #bar{position:fixed;top:calc(6px + var(--st));left:0;right:0;z-index:5;justify-content:center;gap:5px;pointer-events:none}
   @media (max-width:900px){#bar{gap:3px}#bar .slot{width:42px;border-width:2px;padding-top:4px}#bar .slot img{width:36px;height:18px}}
-  @media (max-width:620px){#pbtn{top:calc(58px + var(--st))}}
+  @media (max-width:620px){#pbtn,#fbtn{top:calc(58px + var(--st))}}
   @media (max-height:500px){#dep{top:calc(58px + var(--st));gap:5px}#dep .slot{width:50px;height:50px}#dep .slot img{width:30px;height:30px}
     #menu p:not(.big):not(#best){display:none}.screen{gap:8px;padding:10px}h1{font-size:34px}button.main{padding:9px 24px;font-size:17px}}
   #rot{display:none;position:fixed;inset:0;z-index:20;background:#14160f;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:20px;font-size:20px}
@@ -63,6 +71,7 @@
 <body>
 <canvas id="c"></canvas>
 <button class="hud" id="pbtn" aria-label="Pausa">II</button>
+<button class="hud" id="fbtn" aria-label="Pantalla completa"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
 <div class="hud" id="bar"></div>
 <div class="hud" id="dep"></div>
 
@@ -72,7 +81,7 @@
   <h1>HORDA <span>PÍXEL</span></h1>
   <p class="big">Sobrevive a las oleadas.</p>
   <p><b>PC:</b> WASD mover · ratón apuntar · clic disparar · rueda del ratón, Q/E o 1-8 armas · ESPACIO colocar mina, barril o barril de acero · F cambia cuál · P pausa.<br>
-     <b>Móvil:</b> pulgar izquierdo mover, mantén pulsado el lado derecho para disparar: apunta solo al zombi más cercano. Se juega en horizontal. Toca las miniaturas para cambiar de arma y los botones de la derecha para colocar minas y barriles.<br>Los barriles cortan el paso: úsalos para levantar muros. Los de acero no explotan y los zombis tardan en romperlos.</p>
+     <b>Móvil:</b> pulgar izquierdo mover, pulgar derecho apuntar y disparar (como el ratón): inclínalo hacia donde quieras disparar. Se juega en horizontal. Toca las miniaturas para cambiar de arma y los botones de la derecha para colocar minas y barriles.<br>Los barriles cortan el paso: úsalos para levantar muros. Los de acero no explotan y los zombis tardan en romperlos.</p>
   <div class="pick" id="heroes"></div>
   <div class="pick" id="maps"></div>
   <button class="main" id="play">JUGAR SOLO</button>
@@ -81,6 +90,7 @@
     <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button class="main alt sm" id="join">UNIRSE</button>
   </div>
+  <button class="main alt sm" id="fmenu">PANTALLA COMPLETA</button>
   <p id="nstat"></p>
   <p id="best"></p>
 </div>
@@ -310,7 +320,7 @@ function resize(){ dpr=Math.min(window.devicePixelRatio||1,2);vw=innerWidth;vh=i
 addEventListener('resize',resize);resize();
 
 /* ---------- entrada ---------- */
-const keys={},stickM={id:null,ox:0,oy:0,x:0,y:0},fire_={id:null};let touchUsed=false;
+const keys={},stickM={id:null,ox:0,oy:0,x:0,y:0},fire_={id:null,ox:0,oy:0,x:0,y:0};let touchUsed=false;   // fire_ = joystick derecho de puntería
 const mouse={x:0,y:0,down:false,used:false};
 const SR=56;
 function setStick(s,e){ let dx=e.clientX-s.ox,dy=e.clientY-s.oy;const d=Math.hypot(dx,dy);
@@ -318,13 +328,12 @@ function setStick(s,e){ let dx=e.clientX-s.ox,dy=e.clientY-s.oy;const d=Math.hyp
   s.x=dx/SR;s.y=dy/SR; }
 cv.addEventListener('pointerdown',e=>{ e.preventDefault();initAudio(); if(state!=='play')return;
   if(e.pointerType==='mouse'){mouse.down=true;mouse.used=true;touchUsed=false;mouse.x=e.clientX;mouse.y=e.clientY;return;}
-  touchUsed=true;mouse.used=false; if(e.clientX>=vw/2){if(fire_.id===null)fire_.id=e.pointerId;return;}
-  const s=stickM; if(s.id!==null)return;
+  touchUsed=true;mouse.used=false; const s=e.clientX>=vw/2?fire_:stickM; if(s.id!==null)return;
   s.id=e.pointerId;s.ox=e.clientX;s.oy=e.clientY;s.x=s.y=0; try{cv.setPointerCapture(e.pointerId);}catch(_){}});
 cv.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse'){mouse.x=e.clientX;mouse.y=e.clientY;if(e.movementX||e.movementY){mouse.used=true;touchUsed=false;}return;}
-  if(e.pointerId===stickM.id)setStick(stickM,e); });
+  if(e.pointerId===stickM.id)setStick(stickM,e); else if(e.pointerId===fire_.id)setStick(fire_,e); });
 function pup(e){ if(e.pointerType==='mouse'){mouse.down=false;return;}
-  if(e.pointerId===fire_.id)fire_.id=null; if(e.pointerId===stickM.id){stickM.id=null;stickM.x=stickM.y=0;} }
+  for(const s of[stickM,fire_])if(e.pointerId===s.id){s.id=null;s.x=s.y=0;} }
 cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 addEventListener('mouseup',()=>mouse.down=false);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -360,7 +369,7 @@ function setState(s){ state=s; document.body.classList.toggle('playing',s==='pla
   for(const id of['menu','pause','over','lobby'])$(id).classList.toggle('on',id===s);
   document.body.classList.toggle('client',net.role==='client');
   if(net.role==='host'&&(s==='pause'||s==='play'))broadcast({t:'pz',v:s==='pause'});
-  stickM.id=fire_.id=null;stickM.x=stickM.y=0;mouse.down=false;
+  stickM.id=fire_.id=null;stickM.x=stickM.y=fire_.x=fire_.y=0;mouse.down=false;
   if(s==='menu')$('best').textContent=best?'Récord: '+best:''; }
 function mkPlayer(r,k){ const H=HEROES[r.hero]||HEROES[0],off=[[0,0],[44,0],[-44,0],[0,44]][k%4];
   return {id:r.id,hero:r.hero,remote:!!r.remote,x:W/2+off[0],y:W/2+off[1],tx:W/2+off[0],ty:W/2+off[1],r:13,a:Math.PI/2,hp:H.hp,maxhp:H.hp,sp:H.sp,regen:H.regen,spr:H.spr,
@@ -484,7 +493,7 @@ function localInput(){ P=me; let mx=stickM.x,my=stickM.y;
   const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml;}
   me.inp.mx=mx;me.inp.my=my;me.inp.fire=!me.dead&&(mouse.down||fire_.id!==null||!!keys.KeyJ); let tgt=null;
   if(mouse.used&&!touchUsed)me.a=Math.atan2(mouse.y/scale+cam.y-me.y-5,mouse.x/scale+cam.x-me.x);       // PC: apunta al cursor
-  else if(fire_.id!==null&&(tgt=nearest(430)))me.a=Math.atan2(tgt.y-me.y-5,tgt.x-me.x);              // móvil: al disparar encara al zombi más cercano
+  else if(fire_.id!==null){ if(Math.hypot(fire_.x,fire_.y)>.2)me.a=Math.atan2(fire_.y,fire_.x); }   // móvil: el joystick derecho apunta, como el ratón
   else if(ml>.12)me.a=Math.round(Math.atan2(my,mx)/(Math.PI/4))*(Math.PI/4); }                    // si no, mira hacia donde camina
 function movePlayer(dt){ const i=P.inp,ml=Math.min(1,Math.hypot(i.mx,i.my)); P.moving=ml>.12;
   if(P.moving){P.x+=i.mx*P.sp*dt;P.y+=i.my*P.sp*dt;P.step+=dt*ml*9;} collide(P);pushOut(P);collide(P); }
@@ -652,7 +661,7 @@ function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.f
   const txt=(s,x,y,c)=>{ctx.fillStyle='#14160f';ctx.fillText(s,x+2,y+2);ctx.fillStyle=c;ctx.fillText(s,x,y);};
   txt('OLEADA '+wave+'  '+score+' PTS',L,T+24,'#f1ead2');
   const rest=queue.length+enemies.length;
-  ctx.textAlign='right';const R=vw-64-safeR;
+  ctx.textAlign='right';const R=vw-(noFsBtn?64:114)-safeR;
   if(rest)txt('ZOMBIS '+rest,R,T+2,'#c9cdb8');
   if(mult>1)txt('COMBO x'+mult,R,T+24,'#ffd23d');
   if(bannerT>0){ ctx.globalAlpha=Math.min(1,bannerT);ctx.textAlign='center';const fs=Math.round(Math.min(30,vw/16)),by=Math.max(vh*.24,118+safeT);
@@ -673,13 +682,12 @@ function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.f
     if(!me.dead){if((time*4|0)%2)d(P,'#1c1c24',6);d(P,'#ffffff',4);} }
   if(me.dead&&state==='play'){ctx.textAlign='center';ctx.font='700 16px "Courier New",monospace';txt('HAS CAÍDO · VUELVES EN LA SIGUIENTE OLEADA',vw/2,vh*.5,'#e23b3b');}
   if(!me.dead&&P.hp<P.maxhp*.35&&state==='play'){ctx.strokeStyle='rgba(226,59,59,'+(.25+.2*Math.sin(time*8))+')';ctx.lineWidth=14;ctx.strokeRect(0,0,vw,vh);}
-  if(stickM.id!==null){ const s=stickM;
-    ctx.strokeStyle='rgba(241,234,210,.5)';ctx.lineWidth=4;ctx.strokeRect(s.ox-SR,s.oy-SR,SR*2,SR*2);
-    ctx.fillStyle='rgba(241,234,210,.5)';ctx.fillRect(s.ox+s.x*SR-20,s.oy+s.y*SR-20,40,40); }
-  if(touchUsed&&state==='play'){ const bx=vw-(vh<500?178:116)-safeR,by=vh-(vh<500?108:126),on=fire_.id!==null;      // botón de disparo
-    ctx.fillStyle=on?'rgba(226,59,59,.75)':'rgba(226,59,59,.35)';ctx.fillRect(bx,by,92,92);
-    ctx.strokeStyle='rgba(241,234,210,.7)';ctx.lineWidth=4;ctx.strokeRect(bx,by,92,92);
-    ctx.fillStyle='rgba(241,234,210,.9)';ctx.fillRect(bx+42,by+22,8,48);ctx.fillRect(bx+22,by+42,48,8); }
+  for(const s of[stickM,fire_]){ if(s.id===null)continue; const c=s===stickM?'241,234,210':'226,59,59';
+    ctx.strokeStyle='rgba('+c+',.55)';ctx.lineWidth=4;ctx.strokeRect(s.ox-SR,s.oy-SR,SR*2,SR*2);
+    ctx.fillStyle='rgba('+c+',.55)';ctx.fillRect(s.ox+s.x*SR-20,s.oy+s.y*SR-20,40,40); }
+  if(touchUsed&&state==='play'&&fire_.id===null){ const bx=vw-(vh<500?178:116)-safeR,by=vh-(vh<500?108:126);      // pista: aquí va el pulgar de apuntar
+    ctx.strokeStyle='rgba(226,59,59,.4)';ctx.lineWidth=4;ctx.strokeRect(bx,by,92,92);
+    ctx.fillStyle='rgba(226,59,59,.3)';ctx.fillRect(bx+26,by+26,40,40); }
 }
 
 /* ---------- bucle ---------- */
@@ -692,7 +700,19 @@ function frame(t){ const dt=Math.min(.033,(t-last)/1000||0);last=t;
 requestAnimationFrame(frame);
 
 /* ---------- botones ---------- */
-function goFull(){ const el=document.documentElement; if(matchMedia('(pointer:coarse)').matches&&el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(_){}}).catch(()=>{}); }
+/* pantalla completa: API estándar (Android, PC, iPad). En iPhone solo existe añadiendo la web a la pantalla de inicio. */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsReq=()=>{const el=document.documentElement;return el.requestFullscreen||el.webkitRequestFullscreen;};
+const standalone=()=>matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches||navigator.standalone===true;
+let noFsBtn=false; const syncFs=()=>{noFsBtn=standalone();document.body.classList.toggle('nofs',noFsBtn);}; syncFs();
+function enterFull(){ const req=fsReq(); if(!req||fsEl())return Promise.resolve(false);
+  return Promise.resolve(req.call(document.documentElement,{navigationUI:'hide'})).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(_){} return true;}).catch(()=>false); }
+function toggleFull(){ if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+  if(!fsReq()){ const t='Este navegador no permite pantalla completa. En iPhone: Compartir → "Añadir a pantalla de inicio" y abre el juego desde ese icono.';
+    netStatus(t); if(state==='play')say('Pantalla completa no disponible','En iPhone: Compartir → Añadir a pantalla de inicio'); return; }
+  enterFull(); }
+function goFull(){ if(matchMedia('(pointer:coarse)').matches)enterFull(); }
+$('fbtn').onclick=$('fmenu').onclick=()=>{initAudio();toggleFull();};
 $('play').onclick=()=>{initAudio();goFull();leaveRoom();newGame();};
 $('again').onclick=()=>{initAudio(); if(net.role==='host')startOnline(); else newGame();};
 $('tomenu').onclick=$('quit').onclick=$('lleave').onclick=()=>{leaveRoom();setState('menu');};
