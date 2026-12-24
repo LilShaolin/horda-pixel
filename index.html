@@ -110,7 +110,7 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v1.9</div>
+  <div id="ver">v2.0</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -801,7 +801,7 @@ async function hostRoom(fixed,tries=0){ netStatus(fixed?'Recuperando tu sala '+f
   peer.on('error',e=>{ if(net.peer!==peer)return;
     if(e.type==='unavailable-id'&&tries<6){ netStatus('Recuperando tu sala '+code+'…'); setTimeout(()=>{if(net.peer===peer)hostRoom(code,tries+1);},2000); return; }   // el servidor aún no ha soltado el código
     if(SOFT.includes(e.type)){ setTimeout(()=>keepAlive(peer),1500); return; }
-    if(state==='lobby'||state==='menu'){leaveRoom();setState('menu');netStatus('Error de red: '+(e.type||e.message));} });
+    if(state==='lobby'||state==='menu'){leaveRoom();setState('menu');netStatus('No se pudo crear la sala ('+(e.type||e.message)+'). Revisa tu conexión y vuelve a intentarlo.');} });
   peer.on('connection',conn=>{ conn.on('open',()=>{ if(net.peer!==peer)return;
       if(state!=='lobby'||net.conns.length>=3){ try{conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'});}catch(_){} setTimeout(()=>conn.close(),400); return; }
       const c={conn,id:++net.nextId,hero:0}; net.conns.push(c); showLobby();
@@ -830,7 +830,13 @@ async function joinRoom(code,attempt=1){ if(code.length<5)return netStatus('Escr
   const timer=setTimeout(()=>{ if(net.peer!==peer||joined)return;
     if(attempt<4)joinRoom(code,attempt+1);
     else fail('No se ha podido entrar. Quien creó la sala debe tener el juego abierto y en pantalla (no minimizado). Pídele que vuelva al juego y pulsa UNIRSE otra vez.'); },9000);
-  peer.on('error',e=>fail(e.type==='peer-unavailable'?'No existe ninguna sala con ese código (o quien la creó tiene el juego cerrado).':'Error de red: '+(e.type||e.message)));
+  peer.on('error',e=>{ if(net.peer!==peer)return;
+    if(SOFT.includes(e.type)){                                   // fallo con el servidor de emparejamiento: ya dentro no afecta; entrando, se reintenta
+      if(joined){setTimeout(()=>keepAlive(peer),1500);return;}
+      if(attempt<4){clearTimeout(timer);netStatus('Reintentando la conexión… (intento '+(attempt+1)+' de 4)');setTimeout(()=>{if(net.peer===peer)joinRoom(code,attempt+1);},1500);return;}
+      return fail('No se pudo conectar con el servidor de salas. Revisa tu conexión (prueba a cambiar entre wifi y datos, o a quitar bloqueadores de anuncios o VPN) y pulsa UNIRSE otra vez.'); }
+    fail(e.type==='peer-unavailable'?'No existe ninguna sala con ese código (o quien la creó tiene el juego cerrado).':'Error de red: '+(e.type||e.message)); });
+  peer.on('disconnected',()=>{ if(joined)setTimeout(()=>keepAlive(peer),600); });
   peer.on('open',()=>{ if(net.peer!==peer)return; const conn=peer.connect(ROOM+code,{reliable:true});
     conn.on('open',()=>{ if(net.peer!==peer)return; joined=true;clearTimeout(timer); net.role='client';net.conn=conn;net.code=code;netStatus('');conn.send({t:'hello',hero:selHero}); });
     conn.on('data',clientData); conn.on('close',()=>{ if(joined)fail('Se ha perdido la conexión con la sala.'); }); }); }
