@@ -110,7 +110,7 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v1.8</div>
+  <div id="ver">v1.9</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -786,7 +786,7 @@ function showLobby(list){ const host=net.role==='host';
   if(host){ list=['Tú: '+HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map((c,i)=>'Jugador '+(i+2)+': '+HEROES[c.hero].name));
     broadcast({t:'lobby',code:net.code,list:[HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map(c=>HEROES[c.hero].name))}); }
   $('lcode').textContent=net.code; $('llist').innerHTML=list.join('<br>');
-  $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores). Mapa: '+MAPS[selMap].name+'.':'Esperando a que el anfitrión empiece…';
+  $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores) y vuelve a esta pantalla: mientras el juego esté minimizado no pueden entrar. Mapa: '+MAPS[selMap].name+'.':'Esperando a que el anfitrión empiece…';
   $('llink').textContent=host?roomLink():'';
   setState('lobby'); }
 /* La sala conserva su código: si el móvil corta la conexión al minimizar se reconecta con el mismo identificador,
@@ -822,14 +822,18 @@ function startOnline(){ if(net.role!=='host')return;
   net.conns.forEach((c,i)=>{try{c.conn.send({t:'start',map:selMap,id:c.id,k:i+1});}catch(_){}});
   net.snapT=0; newGame(roster); }
 
-async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el código de 5 caracteres de la sala.');
-  netStatus('Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
-  leaveRoom(); const peer=new Peer(); net.peer=peer;
-  const fail=t=>{ if(net.peer!==peer)return; leaveRoom(); setState('menu'); netStatus(t); };
-  peer.on('error',e=>fail(e.type==='peer-unavailable'?'No existe ninguna sala con ese código.':'Error de red: '+(e.type||e.message)));
-  peer.on('open',()=>{ const conn=peer.connect(ROOM+code,{reliable:true});
-    conn.on('open',()=>{ net.role='client';net.conn=conn;net.code=code;netStatus('');conn.send({t:'hello',hero:selHero}); });
-    conn.on('data',clientData); conn.on('close',()=>fail('Se ha perdido la conexión con la sala.')); }); }
+async function joinRoom(code,attempt=1){ if(code.length<5)return netStatus('Escribe el código de 5 caracteres de la sala.');
+  netStatus(attempt>1?'Conectando… (intento '+attempt+' de 4)':'Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
+  leaveRoom(); const peer=new Peer(); net.peer=peer; let joined=false;
+  const fail=t=>{ if(net.peer!==peer)return; clearTimeout(timer); leaveRoom(); setState('menu'); netStatus(t); };
+  // si el anfitrión tiene el juego en segundo plano no puede contestar: se reintenta y, si no, se explica
+  const timer=setTimeout(()=>{ if(net.peer!==peer||joined)return;
+    if(attempt<4)joinRoom(code,attempt+1);
+    else fail('No se ha podido entrar. Quien creó la sala debe tener el juego abierto y en pantalla (no minimizado). Pídele que vuelva al juego y pulsa UNIRSE otra vez.'); },9000);
+  peer.on('error',e=>fail(e.type==='peer-unavailable'?'No existe ninguna sala con ese código (o quien la creó tiene el juego cerrado).':'Error de red: '+(e.type||e.message)));
+  peer.on('open',()=>{ if(net.peer!==peer)return; const conn=peer.connect(ROOM+code,{reliable:true});
+    conn.on('open',()=>{ if(net.peer!==peer)return; joined=true;clearTimeout(timer); net.role='client';net.conn=conn;net.code=code;netStatus('');conn.send({t:'hello',hero:selHero}); });
+    conn.on('data',clientData); conn.on('close',()=>{ if(joined)fail('Se ha perdido la conexión con la sala.'); }); }); }
 function clientData(d){ if(!d||typeof d!=='object'||net.role!=='client')return;
   switch(d.t){
     case 'lobby': net.code=d.code; showLobby(d.list.map((n,i)=>'Jugador '+(i+1)+': '+n)); break;
