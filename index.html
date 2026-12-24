@@ -110,7 +110,7 @@
   </div>
   <p id="nstat"></p>
   <p id="best"></p>
-  <div id="ver">v1.7</div>
+  <div id="ver">v1.8</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -759,7 +759,9 @@ $('lshare').onclick=()=>{ const url=roomLink(),done=t=>{$('llink').textContent=t
   else done('Copia este enlace:'); };
 { const inv=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
   if(inv.length===5){ $('code').value=inv; const b=$('invite'); b.textContent='UNIRSE A LA SALA '+inv; b.style.display='block';
-    b.onclick=()=>{initAudio();joinRoom(inv);}; $('nstat').textContent='Te han invitado a una sala: elige personaje y pulsa UNIRSE.'; } }
+    b.onclick=()=>{initAudio();joinRoom(inv);}; $('nstat').textContent='Te han invitado a una sala: elige personaje y pulsa UNIRSE.'; }
+  else{ let r=null; try{r=JSON.parse(LS.get('hp_room')||'null');}catch(_){}                       // la página se recargó con una sala abierta
+    if(r&&r.code&&Date.now()-r.t<18e5)setTimeout(()=>hostRoom(r.code),0); } }
 $('pbtn').onclick=()=>setState('pause');
 $('best').textContent=best?'Récord: '+best:'';
 function picker(id,items,key,cur,thumb,sub){ const box=$(id),btns=items.map((it,i)=>{const b=document.createElement('button');b.className='opt';
@@ -778,7 +780,7 @@ const netStatus=t=>{$('nstat').textContent=t||'';};
 function broadcast(m){ for(const c of net.conns)if(c.conn.open)try{c.conn.send(m);}catch(_){} }
 function loadPeer(){ return new Promise((ok,no)=>{ if(window.Peer)return ok(); const s=document.createElement('script');
   s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';s.onload=()=>ok();s.onerror=()=>no(new Error('No se pudo cargar la librería de red. ¿Hay internet?'));document.head.appendChild(s); }); }
-function leaveRoom(){ const p=net.peer; net.role=null;net.peer=null;net.conns=[];net.conn=null;net.code=''; if(p)try{p.destroy();}catch(_){}
+function leaveRoom(){ const p=net.peer; LS.set('hp_room',''); net.role=null;net.peer=null;net.conns=[];net.conn=null;net.code=''; if(p)try{p.destroy();}catch(_){}
   document.body.classList.remove('client'); }
 function showLobby(list){ const host=net.role==='host';
   if(host){ list=['Tú: '+HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map((c,i)=>'Jugador '+(i+2)+': '+HEROES[c.hero].name));
@@ -787,15 +789,25 @@ function showLobby(list){ const host=net.role==='host';
   $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores). Mapa: '+MAPS[selMap].name+'.':'Esperando a que el anfitrión empiece…';
   $('llink').textContent=host?roomLink():'';
   setState('lobby'); }
-async function hostRoom(){ netStatus('Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
-  leaveRoom(); const code=Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join(''),peer=new Peer(ROOM+code);
-  net.peer=peer;net.role='host';net.code=code;net.conns=[];net.nextId=0;
-  peer.on('open',()=>{netStatus('');showLobby();});
-  peer.on('error',e=>{ if(net.peer!==peer)return; if(state==='lobby'||state==='menu'){leaveRoom();setState('menu');netStatus('Error de red: '+(e.type||e.message));} });
+/* La sala conserva su código: si el móvil corta la conexión al minimizar se reconecta con el mismo identificador,
+   y si el navegador recarga la página se vuelve a abrir la misma sala (durante 30 minutos). */
+const SOFT=['network','disconnected','server-error','socket-error','socket-closed'];
+function keepAlive(peer){ if(net.peer===peer&&!peer.destroyed&&peer.disconnected)try{peer.reconnect();}catch(_){} }
+async function hostRoom(fixed,tries=0){ netStatus(fixed?'Recuperando tu sala '+fixed+'…':'Conectando…'); try{await loadPeer();}catch(e){return netStatus(e.message);}
+  leaveRoom(); const code=fixed||Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join(''),peer=new Peer(ROOM+code);
+  net.peer=peer;net.role='host';net.code=code;net.conns=[];net.nextId=0; LS.set('hp_room',JSON.stringify({code,t:Date.now()}));
+  peer.on('open',()=>{ if(net.peer!==peer)return; netStatus(''); if(state==='menu'||state==='lobby')showLobby(); });
+  peer.on('disconnected',()=>setTimeout(()=>keepAlive(peer),600));
+  peer.on('error',e=>{ if(net.peer!==peer)return;
+    if(e.type==='unavailable-id'&&tries<6){ netStatus('Recuperando tu sala '+code+'…'); setTimeout(()=>{if(net.peer===peer)hostRoom(code,tries+1);},2000); return; }   // el servidor aún no ha soltado el código
+    if(SOFT.includes(e.type)){ setTimeout(()=>keepAlive(peer),1500); return; }
+    if(state==='lobby'||state==='menu'){leaveRoom();setState('menu');netStatus('Error de red: '+(e.type||e.message));} });
   peer.on('connection',conn=>{ conn.on('open',()=>{ if(net.peer!==peer)return;
       if(state!=='lobby'||net.conns.length>=3){ try{conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'});}catch(_){} setTimeout(()=>conn.close(),400); return; }
       const c={conn,id:++net.nextId,hero:0}; net.conns.push(c); showLobby();
       conn.on('data',d=>hostData(c,d)); conn.on('close',()=>dropConn(c)); conn.on('error',()=>dropConn(c)); }); }); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&net.peer)keepAlive(net.peer); });
+addEventListener('online',()=>{ if(net.peer)keepAlive(net.peer); });
 function dropConn(c){ const i=net.conns.indexOf(c); if(i<0)return; net.conns.splice(i,1);
   if(state==='lobby')showLobby();
   else{ const pl=players.find(p=>p.id===c.id); if(pl){pl.dead=true;pl.left=true;pl.inp.fire=false;say('Un jugador se ha ido'); if(state==='play'&&players.every(p=>p.dead))gameOver();} } }
