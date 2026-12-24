@@ -24,12 +24,17 @@
   #fbtn{position:fixed;top:calc(10px + var(--st));right:calc(60px + var(--sr));z-index:5;width:44px;height:40px;align-items:center;justify-content:center;
     border:3px solid #f1ead2;background:#23261b;color:#f1ead2;padding:0}
   #fbtn svg{width:20px;height:20px;display:block}
-  .nofs #fbtn,.nofs #fmenu{display:none!important}
+  #fmenu{position:fixed;top:calc(8px + var(--st));right:calc(8px + var(--sr));z-index:12;display:flex;align-items:center;gap:8px;border:3px solid #14160f;background:#ffd23d;color:#14160f;
+    font:700 13px inherit;padding:8px 10px;box-shadow:3px 3px 0 #6b5310}
+  #fmenu svg{width:18px;height:18px}
+  #fsask{z-index:25;background:#14160f}
+  #ver{position:fixed;left:calc(6px + var(--sl));bottom:4px;font-size:10px;font-weight:400;opacity:.5;z-index:11}
+  .nofs #fbtn,.nofs #fmenu,.nofs #fpause{display:none!important}
   #bar{position:fixed;top:calc(6px + var(--st));left:0;right:0;z-index:5;justify-content:center;gap:5px;pointer-events:none}
   @media (max-width:900px){#bar{gap:3px}#bar .slot{width:42px;border-width:2px;padding-top:4px}#bar .slot img{width:36px;height:18px}}
   @media (max-width:620px){#pbtn,#fbtn{top:calc(58px + var(--st))}}
   @media (max-height:500px){#dep{top:calc(58px + var(--st));gap:5px}#dep .slot{width:50px;height:50px}#dep .slot img{width:30px;height:30px}
-    #menu p:not(.big):not(#best){display:none}.screen{gap:8px;padding:10px}h1{font-size:34px}button.main{padding:9px 24px;font-size:17px}}
+    #menu p:not(.big):not(#best):not(#nstat){display:none}#menu{padding-top:46px}.screen{gap:8px;padding:10px}h1{font-size:34px}button.main{padding:9px 24px;font-size:17px}}
   #rot{display:none;position:fixed;inset:0;z-index:20;background:#14160f;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:20px;font-size:20px}
   #rot b{font-size:54px;color:#ffd23d}
   @media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
@@ -45,7 +50,7 @@
   .screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;
     gap:14px;padding:20px;text-align:center;background:rgba(14,16,10,.93)}
   .screen.on{display:flex}
-  .screen{overflow-y:auto;justify-content:safe center}
+  .screen{overflow-y:auto;justify-content:safe center;touch-action:pan-y}
   .pick{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   .opt{border:3px solid #5b5f4a;background:#23261b;color:#f1ead2;font:700 12px inherit;padding:5px 2px;width:80px;display:flex;flex-direction:column;align-items:center;gap:2px}
   .opt.sel{border-color:#ffd23d;background:#46401a}
@@ -75,9 +80,17 @@
 <div class="hud" id="bar"></div>
 <div class="hud" id="dep"></div>
 
+<div class="screen" id="fsask">
+  <h1>HORDA <span>PÍXEL</span></h1>
+  <p class="big" id="fsq">¿Jugar a pantalla completa?</p>
+  <button class="main" id="fsyes">PANTALLA COMPLETA</button>
+  <button class="main alt" id="fsno">CONTINUAR SIN ELLA</button>
+</div>
+
 <div id="rot"><b>⟳</b>Gira el móvil:<br>se juega en horizontal</div>
 
 <div class="screen on" id="menu">
+  <button id="fmenu" aria-label="Pantalla completa"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>PANTALLA COMPLETA</button>
   <h1>HORDA <span>PÍXEL</span></h1>
   <p class="big">Sobrevive a las oleadas.</p>
   <p><b>PC:</b> WASD mover · ratón apuntar · clic disparar · rueda del ratón, Q/E o 1-8 armas · ESPACIO colocar mina, barril o barril de acero · F cambia cuál · P pausa.<br>
@@ -90,9 +103,9 @@
     <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button class="main alt sm" id="join">UNIRSE</button>
   </div>
-  <button class="main alt sm" id="fmenu">PANTALLA COMPLETA</button>
   <p id="nstat"></p>
   <p id="best"></p>
+  <div id="ver">v1.5</div>
 </div>
 <div class="screen" id="lobby">
   <h2>SALA ONLINE</h2>
@@ -105,6 +118,7 @@
 <div class="screen" id="pause">
   <h2>PAUSA</h2>
   <button class="main" id="resume">CONTINUAR</button>
+  <button class="main alt" id="fpause">PANTALLA COMPLETA</button>
   <button class="main alt" id="quit">SALIR AL MENÚ</button>
 </div>
 <div class="screen" id="over">
@@ -712,7 +726,12 @@ function toggleFull(){ if(fsEl()){(document.exitFullscreen||document.webkitExitF
     netStatus(t); if(state==='play')say('Pantalla completa no disponible','En iPhone: Compartir → Añadir a pantalla de inicio'); return; }
   enterFull(); }
 function goFull(){ if(matchMedia('(pointer:coarse)').matches)enterFull(); }
-$('fbtn').onclick=$('fmenu').onclick=()=>{initAudio();toggleFull();};
+$('fbtn').onclick=$('fmenu').onclick=$('fpause').onclick=()=>{initAudio();toggleFull();};
+// al abrir en un móvil, lo primero es ofrecer la pantalla completa
+if(matchMedia('(pointer:coarse)').matches&&!standalone()){ const box=$('fsask'),close=()=>box.classList.remove('on'); box.classList.add('on');
+  if(!fsReq()){ $('fsq').innerHTML='Este navegador no permite pantalla completa.<br>En iPhone: Compartir → «Añadir a pantalla de inicio»<br>y abre el juego desde ese icono.'; $('fsyes').style.display='none'; $('fsno').textContent='CONTINUAR'; }
+  $('fsyes').onclick=()=>{initAudio();enterFull().then(close);};
+  $('fsno').onclick=()=>{initAudio();close();}; }
 $('play').onclick=()=>{initAudio();goFull();leaveRoom();newGame();};
 $('again').onclick=()=>{initAudio(); if(net.role==='host')startOnline(); else newGame();};
 $('tomenu').onclick=$('quit').onclick=$('lleave').onclick=()=>{leaveRoom();setState('menu');};
