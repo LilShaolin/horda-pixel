@@ -41,11 +41,12 @@
   .nofs #fbtn,.nofs #fpause{display:none!important}
   #bar{position:fixed;top:calc(6px + var(--st));left:0;right:0;z-index:5;justify-content:center;gap:5px;pointer-events:none}
   #dep{position:fixed;right:calc(8px + var(--sr));top:42%;z-index:5;flex-direction:column;gap:8px}
-  .slot{pointer-events:auto;position:relative;width:60px;height:44px;padding:3px 2px 0;border:3px solid var(--oxido);background:rgba(28,30,20,.85);
+  .slot{pointer-events:auto;position:relative;width:60px;height:44px;padding:3px 2px 0;line-height:1.15;border:3px solid var(--oxido);background:rgba(28,30,20,.85);
     color:var(--hueso);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center}
   .slot img{width:48px;height:24px}
-  .slot::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:var(--xp,0%);background:var(--zombi)}
-  .slot[data-lv]::before{content:attr(data-lv);position:absolute;top:-1px;right:2px;font-size:10px;line-height:1.2;color:var(--ambar)}
+  #bar .slot{height:52px;box-shadow:inset 0 -5px 0 var(--lodo)}
+  .slot::after{content:'';position:absolute;left:0;bottom:0;height:5px;width:var(--xp,0%);background:var(--zombi)}
+  .slot[data-lv]:not([data-lv=''])::before{content:'N'attr(data-lv);position:absolute;top:0;right:0;font-size:9px;line-height:1;padding:1px 2px;color:var(--lodo);background:var(--ambar);border:1px solid var(--lodo)}
   .slot.sel{border-color:var(--ambar);background:rgba(70,60,20,.9)}
   .slot.empty{border-color:var(--sangre);background:rgba(130,20,20,.92);color:#ffb0b0}
   .slot.empty.sel{border-color:#ff8a8a}
@@ -96,7 +97,7 @@
   #plist li img{flex:0 0 48px;width:48px;height:48px;filter:grayscale(1) brightness(.5)}
   #plist li.got{border-color:#6b5310;color:#c9cdb8}#plist li.got b{color:var(--ambar)}
   #plist li.got img{filter:none}
-  #toast{position:fixed;left:50%;top:calc(62px + var(--st));transform:translateX(-50%);z-index:28;display:none;align-items:center;gap:10px;
+  #toast{position:fixed;left:50%;top:calc(70px + var(--st));transform:translateX(-50%);z-index:28;display:none;align-items:center;gap:10px;
     border:3px solid var(--ambar);background:var(--tierra);padding:7px 16px;font-size:12px;color:#c9cdb8;pointer-events:none;box-shadow:5px 5px 0 rgba(0,0,0,.4);white-space:nowrap}
   #toast.on{display:flex}#toast b{font-size:16px;color:var(--ambar)}#toast img{width:48px;height:48px}#toast .tt{display:flex;flex-direction:column;gap:1px}
   body:not(.playing) #toast{top:auto;bottom:calc(16px + var(--sb))}
@@ -183,7 +184,7 @@
       </div></div>
     <p id="nstat" role="status"></p>
     <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
-    <div class="foot"><span id="best"></span><span id="ver">v3.4</span></div>
+    <div class="foot"><span id="best"></span><span id="ver">v3.5</span></div>
   </div>
   <button class="main" id="upd" style="display:none">Hay una versión nueva: toca para actualizar</button>
 </main>
@@ -1046,13 +1047,17 @@ function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.f
   // HUD
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(demo){ctx.fillStyle='rgba(14,16,10,.28)';ctx.fillRect(0,0,vw,vh);return;}
-  const L=12+safeL,T=12+safeT+(hudDown()?50:0);
+  const L=12+safeL,T=12+safeT+(hudDown()?50:0),low=!P.dead&&state==='play'&&P.hp<=P.maxhp*.35;
+  if(low){ const a=calm?.3:.2+.22*(1+Math.sin(time*(P.hp<=P.maxhp*.18?11:7)))/2*2,g=ctx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.38,vw/2,vh/2,Math.max(vw,vh)*.72);
+    g.addColorStop(0,'rgba(226,59,59,0)');g.addColorStop(1,'rgba(226,59,59,'+Math.min(.7,a)+')');ctx.fillStyle=g;ctx.fillRect(0,0,vw,vh);
+    if(calm||(time*5|0)%2){ctx.fillStyle='#e23b3b';ctx.fillRect(L-3,T-3,154,24);} }
   ctx.fillStyle='#1c1c24';ctx.fillRect(L,T,148,18);ctx.fillStyle='#4d0f0f';ctx.fillRect(L+3,T+3,142,12);
   ctx.fillStyle=P.hp>P.maxhp*.35?'#8fd14a':'#e23b3b';ctx.fillRect(L+3,T+3,Math.round(142*P.hp/P.maxhp),12);
   ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(L+3,T+3,Math.round(142*P.hp/P.maxhp),3);
   ctx.font='700 14px "Trebuchet MS","Segoe UI",sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
   const txt=(s,x,y,c)=>{ctx.fillStyle='#14160f';ctx.fillText(s,x+2,y+2);ctx.fillStyle=c;ctx.fillText(s,x,y);};
   txt('OLEADA '+wave+'  '+score+' PTS',L,T+24,'#f1ead2');
+  if(low&&(calm||(time*5|0)%2))txt('¡POCA VIDA!',L+158,T+2,'#e23b3b');
   const rest=queue.length+enemies.length;
   ctx.textAlign='right';const R=vw-(noFsBtn?64:114)-safeR;
   if(rest)txt('ZOMBIS '+rest,R,T+2,'#c9cdb8');
@@ -1153,7 +1158,7 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-const VER='3.4';
+const VER='3.5';
 // si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
 function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
   b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
