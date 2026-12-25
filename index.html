@@ -33,6 +33,7 @@
 
   /* ---- controles durante la partida ---- */
   .hud{display:none}.playing .hud{display:flex}
+  .playing canvas{cursor:none}
   #pbtn,#fbtn{position:fixed;top:calc(10px + var(--st));z-index:5;width:44px;height:40px;align-items:center;justify-content:center;
     border:3px solid var(--hueso);background:var(--tierra);color:var(--hueso);font-weight:700;padding:0}
   #pbtn{right:calc(10px + var(--sr))}#fbtn{right:calc(60px + var(--sr))}
@@ -182,7 +183,7 @@
       </div></div>
     <p id="nstat" role="status"></p>
     <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
-    <div class="foot"><span id="best"></span><span id="ver">v3.3</span></div>
+    <div class="foot"><span id="best"></span><span id="ver">v3.4</span></div>
   </div>
   <button class="main" id="upd" style="display:none">Hay una versión nueva: toca para actualizar</button>
 </main>
@@ -1008,6 +1009,10 @@ function drawPlayer(){ rawPos=true; const c=Math.cos(P.a),sn=Math.sin(P.a),s=Mat
   if(P!==me){ if(P.nick){ctx.font='700 8px "Trebuchet MS","Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#14160f';ctx.fillText(P.nick,P.x+1,P.y-25);ctx.fillStyle='#f1ead2';ctx.fillText(P.nick,P.x,P.y-26);}
     ctx.fillStyle='#1c1c24';ctx.fillRect(snap(P.x-12),snap(P.y-24),24,6);ctx.fillStyle='#5ad6ff';ctx.fillRect(snap(P.x-10),snap(P.y-22),snap(20*P.hp/P.maxhp),2); } rawPos=false; }   // vida del compañero
 
+// mira en pixel art en lugar del puntero del ratón (se dibuja en el lienzo: también sale en capturas y vídeos)
+function drawAim(){ const x=Math.round(mouse.x),y=Math.round(mouse.y),a=(X,Y,W,H,c)=>{ctx.fillStyle=c;ctx.fillRect(x+X,y+Y,W,H);};
+  for(const [c,g] of [['#14160f',2],[mouse.down?'#ff8a2a':'#ffd23d',0]]){ a(-15-g,-2-g,9+2*g,4+2*g,c);a(6-g,-2-g,9+2*g,4+2*g,c);a(-2-g,-15-g,4+2*g,9+2*g,c);a(-2-g,6-g,4+2*g,9+2*g,c); }
+  a(-4,-4,8,8,'#14160f');a(-2,-2,4,4,'#e23b3b'); }
 function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.fillRect(0,0,vw,vh);
   if(!me)return; P=me;
   const ww=vw/scale,wh=vh/scale,k=dpr*scale,ct=dpos(me.dead?(players.find(p=>!p.dead)||me):me);      // si has caído, la cámara sigue a un compañero
@@ -1059,6 +1064,7 @@ function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.f
       ctx.fillStyle='#1c1c24';ctx.fillRect(bx-3,by-3,bw+6,16);ctx.fillStyle='#4a2c5a';ctx.fillRect(bx,by,bw,10);
       ctx.fillStyle='#ff3bd0';ctx.fillRect(bx,by,Math.round(bw*Math.max(0,boss.hp)/boss.max),10);
       ctx.font='700 13px "Trebuchet MS","Segoe UI",sans-serif';ctx.textAlign='center';txt(boss.t.name.toUpperCase(),vw/2,by-20,'#f1ead2'); } }
+  if(state==='play'&&mouse.used&&!touchUsed)drawAim();
   // minimapa
   { const MS=vh<500?64:88,q=MS/W,X=L,Y=T+46,d=(o,c,s)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(X+o.x*q-s/2),Math.round(Y+o.y*q-s/2),s,s);};
     ctx.fillStyle='#1c1c24';ctx.fillRect(X-3,Y-3,MS+6,MS+6);ctx.fillStyle=MAP.floor;ctx.fillRect(X,Y,MS,MS);
@@ -1147,7 +1153,7 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-const VER='3.3';
+const VER='3.4';
 // si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
 function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
   b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
