@@ -90,12 +90,12 @@
   #plist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px}
   #plist li{display:flex;gap:9px;align-items:center;border:3px solid var(--tierra);padding:6px 8px;font-size:12px;color:#8a8f78}
   #plist li b{display:block;font-size:14px;color:#c9cdb8}
-  #plist li i{flex:0 0 22px;height:22px;border:3px solid var(--oxido);background:var(--lodo)}
+  #plist li img{flex:0 0 36px;width:36px;height:36px;filter:grayscale(1) brightness(.5)}
   #plist li.got{border-color:#6b5310;color:#c9cdb8}#plist li.got b{color:var(--ambar)}
-  #plist li.got i{border-color:var(--ambar);background:var(--ambar);box-shadow:inset 0 0 0 4px var(--lodo)}
-  #toast{position:fixed;left:50%;top:calc(62px + var(--st));transform:translateX(-50%);z-index:28;display:none;flex-direction:column;align-items:center;gap:1px;
+  #plist li.got img{filter:none}
+  #toast{position:fixed;left:50%;top:calc(62px + var(--st));transform:translateX(-50%);z-index:28;display:none;align-items:center;gap:10px;
     border:3px solid var(--ambar);background:var(--tierra);padding:7px 16px;font-size:12px;color:#c9cdb8;pointer-events:none;box-shadow:5px 5px 0 rgba(0,0,0,.4);white-space:nowrap}
-  #toast.on{display:flex}#toast b{font-size:16px;color:var(--ambar)}
+  #toast.on{display:flex}#toast b{font-size:16px;color:var(--ambar)}#toast img{width:36px;height:36px}#toast .tt{display:flex;flex-direction:column;gap:1px}
   body:not(.playing) #toast{top:auto;bottom:calc(16px + var(--sb))}
   #llist{white-space:pre-line}
   #upd{position:fixed;left:0;right:0;bottom:0;z-index:30;min-width:0;width:100%;background:var(--sangre);color:#fff;box-shadow:none;font-size:15px;padding:12px}
@@ -180,7 +180,7 @@
       </div></div>
     <p id="nstat" role="status"></p>
     <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
-    <div class="foot"><span id="best"></span><span id="ver">v3.1</span></div>
+    <div class="foot"><span id="best"></span><span id="ver">v3.2</span></div>
   </div>
   <button class="main" id="upd" style="display:none">Hay una versión nueva: toca para actualizar</button>
 </main>
@@ -196,7 +196,7 @@
     <ul id="plist"></ul>
   </div>
 </div>
-<div id="toast" role="status"><span>Logro conseguido</span><b></b></div>
+<div id="toast" role="status"><img alt=""><span class="tt"><span>Logro conseguido</span><b></b></span></div>
 <div class="screen" id="lobby">
   <h2>Sala online</h2>
   <p class="big">Código: <span id="lcode"></span></p>
@@ -497,13 +497,42 @@ const ACH=[
   ['online10','Escuadrón','Llega a la oleada 10 en una partida online'],
   ['games25','Incansable','Juega 25 partidas',s=>s.games>=25]
 ];
+/* iconos de los logros: 12×12 píxeles con la misma técnica que los sprites; los de oleada son un escudo con su número */
+const AP={k:'#1c1c24',w:'#f1ead2',g:'#8fd14a',G:'#4c7d2a',r:'#e23b3b',R:'#8f2a2a',y:'#ffd23d',o:'#ff8a2a',s:'#aab0b8',S:'#e4e8ec',d:'#6a7078',b:'#8a5a2e',p:'#5ad6ff',m:'#d65aa0',M:'#a03a74',v:'#8a6a9a',V:'#4a2c5a',f:'#f0c49a'};
+const AICON={kill1:["...kkkkkk...","..kggggggk..",".kggggggggk.",".krgrggrgrk.",".kgrggggrgk.",".krgrggrgrk.",".kggggggggk.",".kggkkkkggk.",".kgGggggGgk.","..kGGGGGGk..","...kkkkkk...","............"],
+  kill500:["............","...kkkkkk...","..kwwwwwwk..",".kwwwwwwwwk.",".kwkkwwkkwk.",".kwkkwwkkwk.",".kwwwkkwwwk.",".kswwwwwwsk.","..kwkwwkwk..","..kwkwwkwk..","...kkkkkk...","............"],
+  kill5k:["............","...kkkkkk...","..kyyyyyyk..",".kyyyyyyyyk.",".kyrryyrryk.",".kyrryyrryk.",".kyyykkyyyk.",".koyyyyyyok.","..kykyykyk..","..kykyykyk..","...kkkkkk...","............"],
+  pts50k:[".....kk.....","....kyyk....","....kyyk....","kkkkyyyykkkk","kywyyyyyyyyk",".kyyyyyyyyk.","..kyyyyyyk..","..kyyyyyyk..",".kyyykkyyyk.",".kyyk..kyyk.",".kkk....kkk.","............"],
+  pts150k:["..kkkkkkkk..","kkkyyyyyykkk","kykywyyyykyk","kykywyyyykyk",".kkyyyyyykk.","..kyyyyyyk..","...kyyyyk...","....kyyk....","....kyyk....","...kyyyyk...","..kooooook..","..kkkkkkkk.."],
+  titan:["..kkkkkkkk..",".kvvvvvvvvk.","kvvvvvvvvvvk","kvrrvvvvrrvk","kvrrvvvvrrvk","kvvvvvvvvvvk","kvVkkkkkkVvk","kvVwkwkwkVvk","kvVVVVVVVVvk",".kvvvvvvvvk.","..kkkkkkkk..","............"],
+  queen:["..y..yy..y..","..yyyyyyyy..","..kkkkkkkk..",".kmmmmmmmmk.","kmmmmmmmmmmk","kmyymmmmyymk","kmyymmmmyymk","kmmmmmmmmmmk","kmMMyyyyMMmk",".kmMMMMMMmk.","..kkkkkkkk..","............"],
+  boss10:["............","............","k....kk....k","kyk.kyyk.kyk","kyykkyykkyyk","kyyyyyyyyyyk","kyryyppyyryk","kyyyyyyyyyyk","kooooooooook","kkkkkkkkkkkk","............","............"],
+  lvl5:[".....kk.....","....kggk....","...kggggk...","..kggkkggk..",".kggk..kggk.",".kkk.kk.kkk.","....kyyk....","...kyyyyk...","..kyykkyyk..",".kyyk..kyyk.",".kkk....kkk.","............"],
+  arsenal:["...k....k...","..kok..kok..",".koookkoook.",".koookkoook.",".kyyykkyyyk.",".kywykkywyk.",".kyyykkyyyk.",".kyyykkyyyk.",".kyyykkyyyk.",".kkkkkkkkkk.",".kdddkkdddk.",".kkkkkkkkkk."],
+  combo10:["......k.....",".....krk....","....krrk....","...krrrk.k..","..krrorkkrk.","..kroorkrrk.",".kroooorrrk.",".kroyyoorrk.",".kroyyyoork.","..koyyyyok..","...kkkkkk...","............"],
+  boom5:["........oy..",".......ky...","......kk....","...kkkkkk...","..kddddddk..",".kddSdddddk.",".kdSddddddk.",".kddddddddk.",".kddddddddk.","..kddddddk..","...kkkkkk...","............"],
+  clean:["............","..kk....kk..",".krrk..krrk.","krwrrkkrrrrk","krrrrrrrrrrk","krrrrrrrrrrk",".krrrrrrrrk.","..krrrrrrk..","...krrrrk...","....krrk....",".....kk.....","............"],
+  maps4:["....kkkk....","..kkwwwwkk..",".kwwwrrwwwk.",".kwwwrrwwwk.","kwwwwrrwwwwk","kwwwwkkwwwwk","kwwwwkkwwwwk","kwwwwsswwwwk",".kwwwsswwwk.",".kwwwsswwwk.","..kkwwwwkk..","....kkkk...."],
+  heroes4:["kkkkkkkkkkkk","kooookkmmmmk","kooookkmmmmk","kbffbkkbffbk","kffffkkffffk","kkkkkkkkkkkk","kGGGGkkSSSSk","kGGGGkkSSSSk","kbffbkkbffbk","kffffkkffffk","kkkkkkkkkkkk","............"],
+  online1:["............",".kkkk..kkkk.",".kppk..kggk.",".kffk..kffk.",".kkkk..kkkk.","kppppkkggggk","kppppkkggggk","kppppkkggggk","kppppkkggggk","kkkkkkkkkkkk","............","............"],
+  online10:["............","....kkkk....",".kk.kyyk.kk.","kppkkffkkrrk","kffk.kk.kffk",".kkkkyykkkk.","kppkyyyykrrk","kppkyyyykrrk","kppkyyyykrrk","kkkkkkkkkkkk","............","............"],
+  games25:["............","............",".kkkkkkkkkk.","kssksssssrsk","kskkksssssyk","ksskssssgssk","kssssssssssk","kssskkkksssk","kssk....kssk",".kk......kk.","............","............"]};
+function shieldIcon(txt,col,hi){ const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d'),DIG={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',5:'111100111001111'};
+  const out=[[1,10],[0,11],[0,11],[0,11],[0,11],[0,11],[0,11],[0,11],[1,10],[2,9],[3,8],[5,6]];
+  out.forEach((r,y)=>{x.fillStyle='#1c1c24';x.fillRect(r[0],y,r[1]-r[0]+1,1); if(y>0&&y<11){x.fillStyle=y===1?hi:col;x.fillRect(r[0]+1,y,r[1]-r[0]-1,1);} });
+  let ox=(12-(txt.length*4-1))>>1; for(const ch of txt){ for(let k=0;k<15;k++)if(DIG[ch][k]==='1'){x.fillStyle='#1c1c24';x.fillRect(ox+k%3,4+(k/3|0),1,1);x.fillStyle='#f1ead2';x.fillRect(ox+k%3,3+(k/3|0),1,1);} ox+=4; }
+  return c; }
+ACH.forEach(a=>{ const id=a[0],w={wave5:['5','#4c7d2a','#8fd14a'],wave10:['10','#2f6f8f','#5ad6ff'],wave20:['20','#b0741a','#ffd23d'],wave30:['30','#8f2a2a','#e23b3b']}[id]; let c;
+  if(w)c=shieldIcon(w[0],w[1],w[2]); else if(AICON[id])c=mk(AICON[id],AP);
+  else{ c=document.createElement('canvas');c.width=c.height=12;c.getContext('2d').drawImage(IMG.steel,1,0); }          // Constructor: el barril de acero del juego
+  a.icon=c.toDataURL(); });
 function stat(k,n){ if(demo)return; prof.st[k]=(prof.st[k]||0)+n; profDirty=1; checkAch(); }
 function statMax(k,v){ if(demo||!(v>(prof.st[k]||0)))return; prof.st[k]=v; if(k==='best')best=v; profDirty=1; checkAch(); }
 function statBit(k,i){ if(demo)return; const v=(prof.st[k]||0)|(1<<i); if(v!==prof.st[k]){prof.st[k]=v;profDirty=1;checkAch();} }
 function checkAch(){ for(const a of ACH)if(a[3]&&!prof.ach[a[0]]&&a[3](prof.st))unlock(a[0]); }
-function unlock(id){ if(demo||prof.ach[id])return; const a=ACH.find(a=>a[0]===id); if(!a)return; prof.ach[id]=Date.now(); profDirty=1;pushSoon=true; toastQ.push(a[1]); nextToast(); }
+function unlock(id){ if(demo||prof.ach[id])return; const a=ACH.find(a=>a[0]===id); if(!a)return; prof.ach[id]=Date.now(); profDirty=1;pushSoon=true; toastQ.push(a); nextToast(); }
 function nextToast(){ if(toastT||!toastQ.length)return; const el=$('toast'),beep=(f,d,t)=>setTimeout(()=>{evMute=true;tone(f,d,.2);evMute=false;},t);
-  el.lastChild.textContent=toastQ.shift(); el.classList.add('on'); beep(660,.09,0);beep(990,.09,90);beep(1320,.16,180);
+  const a=toastQ.shift(); el.querySelector('b').textContent=a[1]; el.firstChild.src=a.icon; el.classList.add('on'); beep(660,.09,0);beep(990,.09,90);beep(1320,.16,180);
   toastT=setTimeout(()=>{el.classList.remove('on');toastT=0;setTimeout(nextToast,250);},3200); }
 // al empezar cada oleada: mejor oleada, oleada sin daño, logros de equipo y de arsenal
 function onWave(){ if(demo||!me)return; statMax('wave',wave); if(cleanW&&wave-1>=5)unlock('clean'); cleanW=true;
@@ -1055,7 +1084,7 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-const VER='3.1';
+const VER='3.2';
 // si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
 function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
   b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
@@ -1096,7 +1125,7 @@ function renderProfile(){ const n=ACH.filter(a=>prof.ach[a[0]]).length,s=prof.st
   if(document.activeElement!==$('nick'))$('nick').value=prof.nick;
   $('pstats').innerHTML=[['Récord',s.best],['Mejor oleada',s.wave],['Partidas',s.games],['Zombis abatidos',s.kills],['Jefes abatidos',s.boss],['Partidas online',s.online]].map(r=>'<div><b>'+(+r[1]||0)+'</b>'+r[0]+'</div>').join('');
   $('pcount').textContent=n+' de '+ACH.length;
-  $('plist').innerHTML=ACH.map(a=>'<li class="'+(prof.ach[a[0]]?'got':'')+'"><i></i><span><b>'+a[1]+'</b>'+a[2]+'</span></li>').join(''); }
+  $('plist').innerHTML=ACH.map(a=>'<li class="'+(prof.ach[a[0]]?'got':'')+'"><img src="'+a.icon+'" alt=""><span><b>'+a[1]+'</b>'+a[2]+'</span></li>').join(''); }
 $('pchip').onclick=()=>{initAudio();$('profile').classList.add('on');renderProfile();};
 $('pclose').onclick=()=>{$('profile').classList.remove('on');flushProf(true);};
 $('nick').oninput=()=>{ prof.nick=cleanNick($('nick').value); profDirty=1;pushSoon=true; };
