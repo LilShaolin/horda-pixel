@@ -154,7 +154,7 @@
       </div></div>
     <p id="nstat" role="status"></p>
     <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
-    <div class="foot"><span id="best"></span><span id="ver">v2.9</span></div>
+    <div class="foot"><span id="best"></span><span id="ver">v3.0</span></div>
   </div>
   <button class="main" id="upd" style="display:none">Hay una versión nueva: toca para actualizar</button>
 </main>
@@ -366,7 +366,7 @@ const DIFF={
 };
 function genWave(w,mul=1){ let B=DIFF.budget(w)*mul;const q=[],cnt={},avail=ORDER.filter(t=>ETYPES[t].wave<=w);
   const add=t=>{q.push(t);B-=ETYPES[t].cost;cnt[t]=(cnt[t]||0)+1;};
-  for(const t of avail)if(ETYPES[t].wave===w)for(let i=0;i<(ETYPES[t].cost>=5?1:3);i++)add(t);   // presentación del enemigo nuevo
+  for(const t of avail)if(ETYPES[t].wave===w)for(let i=0;i<Math.min(ETYPES[t].cost>=5?1:3,ETYPES[t].cap?ETYPES[t].cap(w):3);i++)add(t);   // presentación del enemigo nuevo
   for(let g=0;g<900&&B>.4;g++){ const t=avail[Math.random()*avail.length|0],E=ETYPES[t];
     if(E.cost>B+.5||Math.random()>E.wt||(E.cap&&(cnt[t]||0)>=E.cap(w)))continue; add(t); }
   for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]];}
@@ -475,7 +475,7 @@ addEventListener('keydown',e=>{ keys[e.code]=true;
     if(e.code==='Space')place(P.dep);
     if(e.code==='KeyQ')cycle(-1); if(e.code==='KeyE')cycle(1);
     if(e.code==='KeyF'){for(let k=1;k<=DEPS.length;k++){const o=(P.dep+k)%DEPS.length;if(P.dhas[o]){P.dep=o;hudW();tone(500,.05,.15);break;}}}
-    if(/^Digit[0-9]$/.test(e.code)){const i=(+e.code[5]+9)%10;if(P.has[i]){P.w=i;hudW();}}
+    if(/^Digit[0-9]$|^Minus$|^Equal$/.test(e.code)){const i=e.code==='Minus'?10:e.code==='Equal'?11:(+e.code[5]+9)%10;if(P.has[i]){P.w=i;hudW();}}
     if(e.code==='KeyP'||e.code==='Escape')setState('pause'); }
   else if(state==='pause'&&(e.code==='KeyP'||e.code==='Escape'))setState('play'); });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -576,7 +576,8 @@ function fire(){ const w0=WEAPONS[P.w],w=P===me?P.st[P.w]:w0,ghost=P.remote; if(
   P.cd=w.rate;
   if(!ghost&&w.ammo!==Infinity){ const n=--P.ammo[P.w]; if(P===me){w.el.lastChild.textContent=n;if(n<=0)w.el.classList.add('empty');}
     if(net.role==='client'){const b=cBatch();b.s[P.w]=(b.s[P.w]||0)+1;} }
-  const h=hand(),A=aimAngle(),mx=h.x+Math.cos(P.a)*(w.len+2),my=h.y+Math.sin(P.a)*(w.len+2);
+  const h=hand(),A=aimAngle(); let mx=h.x+Math.cos(P.a)*(w.len+2),my=h.y+Math.sin(P.a)*(w.len+2);
+  if(w.type!=='f'&&enemies.some(e=>!e.gone&&e.born<=0&&(e.x-P.x)**2+(e.y-P.y)**2<(w.len+e.r+14)**2)){mx=h.x;my=h.y;}   // a quemarropa el disparo sale de la mano
   if(w.type==='r'){rail(mx,my,A,w.dmg);return;}
   evOwner=ghost?P.id:null; const arr=net.role==='client'?myB:bullets;
   for(let i=0;i<w.n;i++){ const a=A+rnd(-w.spread,w.spread),s=w.speed*(w0.n>1||w.type==='f'?rnd(.85,1.1):1);
@@ -610,7 +611,7 @@ function place(i){ if(net.role==='client'){ if(!me.dhas[i]||me.dead||me.dcd>0)re
     barrels.push(mkBarrel(x,y,i===2)); }
   P.dn[i]--;P.dcd=.18;hudW();tone(240,.08,.25,'square',120); }
 function hurt(e,dmg,dx,dy){ if(e.hp<=0||e.gone)return; if(curW>=0)gainXp(curW,Math.min(dmg,e.hp));
-  if(net.role==='client'){ e.hit=.09;spark(e.x,e.y,'#b01e1e',2,140,.3);cBatch().h.push([e.id,Math.round(dmg*10)/10,Math.round((dx||0)*100)/100,Math.round((dy||0)*100)/100]);return; }   // el invitado decide el impacto y se lo comunica al anfitrión
+  if(net.role==='client'){ e.hit=.09;spark(e.x,e.y,'#b01e1e',2,140,.3);cBatch().h.push([e.id,Math.round(dmg*10)/10,Math.round((dx||0)*100)/100,Math.round((dy||0)*100)/100]);e.hp-=dmg;return; }   // el invitado decide el impacto y se lo comunica al anfitrión
   e.hp-=dmg; if(e.boss||e.st===2)dx=dy=0;e.hit=.09;e.x+=dx*4;e.y+=dy*4;spark(e.x,e.y,'#b01e1e',3,140,.3);
   if(e.hp<=0){ combo++;comboT=2.5;mult=Math.min(10,1+(combo/5|0));score+=e.pts*mult;
     spark(e.x,e.y,'#b01e1e',e.t.big?24:8,260,.5,6);spark(e.x,e.y,e.col,6,200,.5,4);splat(e.x,e.y,e.col,e.r*1.3);
@@ -684,6 +685,7 @@ function movePlayer(dt){ const i=P.inp,ml=Math.min(1,Math.hypot(i.mx,i.my)); P.m
 function stepPlayer(dt){ if(P.remote){ if(P.moving)P.step+=dt*9; P.lock-=dt; if(P.sts&&P.lock<=0){predict(P,dt,now());collide(P);} interp(P,50); } else movePlayer(dt);
   if(P.regen)P.hp=Math.min(P.maxhp,P.hp+P.regen*dt);
   P.cd-=dt;P.inv-=dt;P.dcd-=dt; if(P.inp.fire)fire(); }
+function los(a,b){ const dx=b.x-a.x,dy=b.y-a.y,n=Math.ceil(Math.hypot(dx,dy)/20); for(let i=1;i<n;i++)if(inWall(a.x+dx*i/n,a.y+dy*i/n))return false; return true; }
 function turnShield(e,dt){ const t=nearestPlayer(e),w=Math.atan2(t.y-e.y,t.x-e.x); if(e.fa===undefined){e.fa=w;return;}
   const d=Math.atan2(Math.sin(w-e.fa),Math.cos(w-e.fa)),m=.9*dt; e.fa+=clamp(d,-m,m); }
 function nearestPlayer(e){ let b=null,bd=1e18;for(const p of players){if(p.dead)continue;const d=(p.x-e.x)**2+(p.y-e.y)**2;if(d<bd){bd=d;b=p;}}return b||me; }
@@ -709,9 +711,10 @@ function update(dt){ time+=dt;
     let sp=e.sp;const T=e.t,live=e.born<=0;
     const brave=lonely&&(e.type==='healer'||e.type==='screamer');
     if(e.rage>0){e.rage-=dt;sp*=1.4;}                                                    // azuzado por un Chillón
-    if(T.ranged&&dp<T.ranged&&!brave)sp=dp<T.ranged*.65?-e.sp*.5:0;                       // los de apoyo mantienen la distancia
+    let see=true; if(T.ranged){ e.losT=(e.losT||0)-dt; if(e.losT<=0){e.losT=.2;e.see=los(e,P);} see=e.see; }
+    if(T.ranged&&dp<T.ranged&&!brave&&see)sp=dp<T.ranged*.65?-e.sp*.5:0;                       // los de apoyo mantienen la distancia
     if(live)switch(e.type){
-      case 'spitter': if(dp<300&&e.cd<=0&&dc>=0){e.cd=2.2;shoot(e,dxp/dp,dyp/dp,230);tone(300,.15,.12,'triangle',200);} break;
+      case 'spitter': if(dp<300&&e.cd<=0&&dc>=0&&see){e.cd=2.2;shoot(e,dxp/dp,dyp/dp,230);tone(300,.15,.12,'triangle',200);} break;
       case 'bloater': if(dp<e.r+P.r+8)hurt(e,9999,0,0); break;                    // revienta al alcanzarte
       case 'healer':  for(const o of enemies)if(o!==e&&o.hp>0&&o.hp<o.max&&!o.boss&&(o.x-e.x)**2+(o.y-e.y)**2<22500)o.hp=Math.min(o.max,o.hp+16*dt); break;
       case 'necro':   e.cd2-=dt; if(e.cd2<=0&&enemies.length<DIFF.alive(wave)){e.cd2=5.5;for(let k=0;k<2;k++)spawn('walker',e.x+rnd(-45,45),e.y+rnd(-45,45));
@@ -730,7 +733,7 @@ function update(dt){ time+=dt;
       case 'screamer': e.cd2-=dt; if(e.cd2<=0&&dp<420){e.cd2=6;spark(e.x,e.y,'#ffd23d',18,280,.45,4);tone(1500,.35,.2,'sawtooth',500);
           for(const o of enemies)if(o!==e&&!o.boss&&(o.x-e.x)**2+(o.y-e.y)**2<48400)o.rage=4;} break;
       case 'thrower': e.cd2-=dt;
-        if(e.st===0){ if(e.cd2<=0&&dp<460&&dc>=0){e.st=1;e.cd2=.7;} }
+        if(e.st===0){ if(e.cd2<=0&&dp<460&&dc>=0&&see){e.st=1;e.cd2=.7;} }
         else{ sp=0; if(e.cd2<=0){e.st=0;e.cd2=2.6;shoot(e,dxp/dp,dyp/dp,430,14);tone(240,.12,.15,'square',-120);} } break;
       case 'queen':   e.cd2-=dt;e.cd3-=dt;
         if(e.cd2<=0){e.cd2=2.4;const n=5+e.tier,a0=Math.atan2(dyp,dxp);for(let k=0;k<n;k++){const a=a0+(k-(n-1)/2)*.2;shoot(e,Math.cos(a),Math.sin(a),240);}noise(.2,.3,900);}
@@ -749,7 +752,8 @@ function update(dt){ time+=dt;
     e.touch=null;pushOut(e);                                  // los barriles cortan el paso: hay que romperlos a golpes
     if(e.touch&&e.cd<=0&&(!T.noMelee||e.type==='bloater')){const k=e.touch;e.cd=.65;k.hp-=e.dmg||12;spark(k.x,k.y,k.steel?'#d0d8e0':'#e8715c',3,90,.25,4);tone(k.steel?260:150,.05,.1);}
     if(dp<e.r+P.r+5&&e.cd<=0&&(!T.noMelee||brave)){e.cd=.65;hitPlayer((e.dmg||8*DIFF.dmg(wave))*(e.st===2?1.5:1));}
-    else if(dp<e.r+P.r){P.x+=dxp/dp*1.5;P.y+=dyp/dp*1.5;} }
+    else if(dp<e.r+P.r){P.x+=dxp/dp*1.5;P.y+=dyp/dp*1.5;}
+    if(!e.boss&&dp<(e.r+P.r)*.75){const ov=(e.r+P.r)*.75-dp;e.x-=dxp/dp*ov;e.y-=dyp/dp*ov;} }   // nunca encima del jugador, ni en una esquina
   enemies=enemies.filter(e=>e.hp>0);
 
   P=me;
@@ -959,7 +963,7 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-const VER='2.9';
+const VER='3.0';
 // si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
 function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
   b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
@@ -1004,10 +1008,14 @@ async function hostRoom(fixed){ netStatus(fixed?'Recuperando tu sala '+fixed+'�
   listen(fdb.ref('.info/connected'),'value',sn=>{ if(sn.val()===true){ room.child('meta/on').onDisconnect().set(false); room.child('meta').update({on:true,t:TS(),v:VER}); } });
   listen(room.child('c'),'child_added',sn=>{ const key=sn.key,v=sn.val()||{}; if(net.conns.some(c=>c.key===key))return;
     const cref=room.child('c/'+key),conn={open:true,send:m=>room.child('m').push({to:key,d:JSON.stringify(m)})};
-    if(state!=='lobby'||net.conns.length>=3){ conn.send({t:'no',why:state!=='lobby'?'La partida ya ha empezado':'La sala está llena'}); setTimeout(()=>cref.remove(),2000); return; }
-    const dup=v.uid?net.conns.find(o=>o.uid===v.uid):null;                       // el mismo invitado que vuelve a entrar: sustituye a su plaza anterior
+    if(!v.uid){ try{room.child('c/'+key).remove();}catch(_){} return; }          // resto de una plaza ya dada de baja (los envíos del invitado la recrean): fuera
+    const dup=net.conns.find(o=>o.uid===v.uid);                                  // el mismo invitado que vuelve a entrar: sustituye a su plaza anterior
     if(dup){ const i=net.conns.indexOf(dup); net.conns.splice(i,1); try{room.child('c/'+dup.key).remove();}catch(_){} }
-    const c={conn,key,uid:v.uid||key,last:Date.now(),id:dup?dup.id:++net.nextId,hero:clamp(v.hero|0,0,HEROES.length-1)}; net.conns.push(c); showLobby();
+    if(net.conns.length>=3){ conn.send({t:'no',why:'La sala está llena'}); setTimeout(()=>cref.remove(),2000); return; }
+    const playing=state==='play'||state==='pause',back=!dup&&playing?players.find(p=>p.left&&p.uid===v.uid):null;   // back: se le cortó la conexión y vuelve
+    const c={conn,key,uid:v.uid,last:Date.now(),id:dup?dup.id:back?back.id:++net.nextId,hero:clamp(v.hero|0,0,HEROES.length-1)}; net.conns.push(c);
+    if(playing)joinMid(c); else if(state==='lobby')showLobby();
+    else conn.send({t:'lobby',code:net.code,list:[HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map(c=>HEROES[c.hero].name))});
     listen(cref.child('hb'),'value',()=>{c.last=Date.now();});
     listen(cref.child('i'),'value',x=>{ const t=x.val(); if(typeof t==='string'){c.last=Date.now();try{hostData(c,JSON.parse(t));}catch(_){}} });
     listen(cref.child('q'),'child_added',x=>{ try{hostData(c,JSON.parse(x.val()));}catch(_){} x.ref.remove(); }); });
@@ -1018,10 +1026,19 @@ async function hostRoom(fixed){ netStatus(fixed?'Recuperando tu sala '+fixed+'�
     if(state!=='lobby'&&state!=='play')return;                                       // fuera quien lleve 20 s sin dar señales, en la sala y en partida
     for(const c of net.conns.filter(c=>t-c.last>20000))kick(c,'Se perdió tu conexión con la sala.'); },3000);
   netStatus(''); if(state==='menu'||state==='lobby')showLobby(); }
+/* Entrar con la partida empezada (o volver tras un corte): aparece junto a un compañero, con las armas de la oleada actual. */
+function joinMid(c){ let pl=players.find(p=>p.id===c.id);
+  if(!pl){ pl=mkPlayer({id:c.id,hero:c.hero,remote:true},players.length); players.push(pl); }
+  WEAPONS.forEach((w,i)=>{ if(w.wave<=wave&&!pl.has[i]){pl.has[i]=true;pl.ammo[i]=w.ammo;} });
+  DEPS.forEach((d,i)=>{ if(d.wave<=wave&&!pl.dhas[i]){pl.dhas[i]=true;pl.dn[i]=d.n;pl.dep=i;} });
+  const a=players.find(p=>!p.dead&&p!==pl)||me;
+  pl.left=false;pl.dead=false;pl.uid=c.uid;pl.hp=Math.max(pl.hp,pl.maxhp*.5);pl.x=a.x+30;pl.y=a.y;collide(pl);pl.tp++;pl.lock=.6;pl.inv=2;pl.sts=0;pl.buf=[];pl.rx=undefined;pl.inp.fire=false;
+  c.conn.send({t:'start',map:selMap,id:c.id,k:0,hero:pl.hero}); c.conn.send(JSON.parse(worldState())); net.lastW='';
+  say('Se ha unido un jugador'); }
 function kick(c,why){ try{c.conn.send({t:'no',why});}catch(_){} try{net.room.child('c/'+c.key).remove();}catch(_){} dropConn(c); }
 function dropConn(c){ const i=net.conns.indexOf(c); if(i<0)return; net.conns.splice(i,1);
   if(state==='lobby')showLobby();
-  else{ const pl=players.find(p=>p.id===c.id); if(pl){pl.dead=true;pl.left=true;pl.inp.fire=false;say('Un jugador se ha ido'); if((state==='play'||state==='pause')&&players.every(p=>p.dead))gameOver();} } }
+  else{ const pl=players.find(p=>p.id===c.id); if(pl){pl.dead=true;pl.left=true;pl.uid=c.uid;pl.inp.fire=false;say('Un jugador se ha ido'); if((state==='play'||state==='pause')&&players.every(p=>p.dead))gameOver();} } }
 function hostData(c,d){ if(!d||typeof d!=='object')return;
   if(d.t==='hello'){ c.hero=clamp(d.hero|0,0,HEROES.length-1); if(state==='lobby')showLobby(); return; }
   const pl=players.find(p=>p.id===c.id); if(!pl||state==='lobby'||state==='menu')return;
@@ -1049,7 +1066,7 @@ function startOnline(){ if(net.role!=='host')return;
   net.snapT=0; newGame(roster); }
 
 async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el código de 5 caracteres de la sala.');
-  netStatus('Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
+  $('code').value=code; netStatus('Conectando…'); try{await loadNet();}catch(e){return netStatus(e.message);}
   leaveRoom(); const room=fdb.ref('rooms/'+code); let meta=null;
   try{ meta=(await room.child('meta').get()).val(); }catch(e){ return netStatus('No se pudo conectar con el servidor de salas. Revisa tu conexión y pulsa Unirse otra vez.'); }
   if(!meta){ checkVersion(); return netStatus('No existe ninguna sala con el código '+code+'. Comprueba que los dos tenéis la misma versión (abajo a la izquierda: v'+VER+') y que quien la creó sigue en la pantalla de la sala.'); }
@@ -1067,19 +1084,25 @@ async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el có
   try{ await cref.onDisconnect().remove(); await cref.set({hero:selHero,uid,t:TS(),hb:Date.now()}); }
   catch(e){ return fail('No se pudo entrar en la sala. Revisa tu conexión y pulsa Unirse otra vez.'); }
   if(net.room!==room)return; joined=true;
-  listen(cref,'value',x=>{ if(!x.exists())fail('Se ha perdido la conexión con la sala.'); });
+  listen(cref.child('uid'),'value',x=>{ if(x.exists()||net.room!==room)return; const again=state==='play'||state==='pause';
+    if(again&&me&&me.lv)rejoin={code,lv:me.lv.slice(),xp:me.xp.slice(),t:Date.now()};
+    fail('Se ha perdido la conexión con la sala. Pulsa Unirse para volver.');
+    if(again){ netStatus('Reconectando con la sala…'); setTimeout(()=>{ if(net.role)return;
+      fdb.ref('rooms/'+code+'/meta').get().then(m=>{ if(net.role)return; if(m.exists())joinRoom(code); else netStatus('El anfitrión ha cerrado la sala.'); },()=>joinRoom(code)); },500); } });   // en plena partida vuelve a entrar solo
   net.hbT=setInterval(()=>{ if(net.room!==room){clearInterval(net.hbT);return;} try{cref.child('hb').set(Date.now());}catch(_){} },3000);   // latido: el anfitrión sabe que sigo aquí
   netStatus('Conectado. Esperando al anfitrión…');
   net.joinT=setTimeout(()=>{ if(net.room===room&&state==='menu')netStatus('Estás en la sala, pero quien la creó no responde: debe tener el juego abierto y en pantalla.'); },8000); }
+let rejoin=null;                                                  // niveles de arma guardados durante una reconexión
 function clientData(d){ if(!d||typeof d!=='object'||net.role!=='client')return;
   switch(d.t){
     case 'lobby': clearTimeout(net.joinT); netStatus(''); net.code=d.code; showLobby(d.list.map((n,i)=>'Jugador '+(i+1)+': '+n)); break;
     case 'no':    { const why=d.why; leaveRoom(); setState('menu'); netStatus(why); } return;
-    case 'start': net.myId=d.id; goFull(); newGame([{id:d.id,hero:selHero}],d.map,d.k); break;
+    case 'start': net.myId=d.id; net.hp=false; netStatus(''); goFull(); newGame([{id:d.id,hero:d.hero===undefined?selHero:d.hero}],d.map,d.k);
+                  if(rejoin&&rejoin.code===net.code&&Date.now()-rejoin.t<90000){ me.lv=rejoin.lv;me.xp=rejoin.xp;me.st=me.lv.map((l,i)=>calcW(i,l));hudW(); } rejoin=null; break;
     case 's':     if(state==='play'||state==='pause')applySnap(d); break;
     case 'w':     if(state==='play'||state==='pause')applyWorld(d); break;
     case 'over':  showOver(d.w,d.sc); break;
-    case 'pz':    if(d.v)say('Pausa','El anfitrión ha pausado la partida'); break;
+    case 'pz':    net.hp=!!d.v; if(d.v)say('Pausa','El anfitrión ha pausado la partida'); else if(banner==='Pausa')bannerT=0; break;
   } }
 
 const r1=v=>Math.round(v),r2=v=>Math.round(v*100)/100;
@@ -1115,7 +1138,7 @@ function worldState(){ return JSON.stringify({t:'w',
   k:barrels.map(b=>[r1(b.x),r1(b.y),b.steel?1:0,r1(b.hp),b.fuse>=0?1:0]),
   mn:mines.map(m=>[r1(m.x),r1(m.y),m.arm<=0?1:0]),
   pk:picks.map(p=>[r1(p.x),r1(p.y),p.kind==='hp'?0:1,Math.ceil(p.l)])}); }
-function applySnap(s){ wave=s.w;queue=new Array(s.q);score=s.sc;mult=s.m; if(s.bn[2]>0){banner=s.bn[0];bannerSub=s.bn[1];bannerT=s.bn[2];}
+function applySnap(s){ net.hp=false; wave=s.w;queue=new Array(s.q);score=s.sc;mult=s.m; if(s.bn[2]>0){banner=s.bn[0];bannerSub=s.bn[1];bannerT=s.bn[2];}
   const ts=s.ts||now(),age=clamp((now()-ts)/1000,0,.3),old=new Map(players.map(p=>[p.id,p]));
   players=s.p.map(a=>{ let p=old.get(a[0]); const own=a[0]===net.myId;
     if(!p){ p=mkPlayer({id:a[0],hero:a[1]},0);p.x=a[2];p.y=a[3]; }
@@ -1127,7 +1150,7 @@ function applySnap(s){ wave=s.w;queue=new Array(s.q);score=s.sc;mult=s.m; if(s.b
   const em=new Map(enemies.map(e=>[e.id,e]));
   enemies=s.e.map(a=>{ let e=em.get(a[0]); if(!e){ const type=TN[a[1]],t=ETYPES[type]; e={id:a[0],type,t,x:a[2],y:a[3],r:t.r,S:t.S,col:t.col,boss:t.boss,sp:t.sp,ph:Math.random()*9,hit:0}; }
     track(e,a[2],a[3],ts);e.hp=a[4];e.max=a[5];e.face=a[6];e.born=a[7];e.gone=!!a[8];e.st=a[9];if(a[10])e.hit=.09; return e; });
-  bullets=s.b.filter(a=>a[7]!==net.myId).map(a=>({x:a[0]+a[2]*age,y:a[1]+a[3]*age,vx:a[2],vy:a[3],g:a[4]===1,f:a[4]===2,d:WEAPONS[a[6]].disc,l:a[5]-age,m:WEAPONS[a[6]].life||1,col:WEAPONS[a[6]].col}));
+  bullets=s.b.filter(a=>a[7]!==net.myId).map(a=>({x:a[0]+a[2]*age,y:a[1]+a[3]*age,vx:a[2],vy:a[3],g:a[4]===1,f:a[4]===2,d:WEAPONS[a[6]].disc,l:a[5]-age,m:Math.max(WEAPONS[a[6]].life||1,a[4]===2?a[5]:0),col:WEAPONS[a[6]].col}));
   ebul=s.eb.map(a=>({x:a[0]+a[2]*age,y:a[1]+a[3]*age,vx:a[2],vy:a[3],l:1}));
   for(const a of s.ev){ if(a[a.length-1]==='o'+net.myId)continue; switch(a[0]){     // lo que ya pinté yo no se repite
     case 's': spark(a[1],a[2],a[3],a[4],a[5],a[6],a[7]); break;
@@ -1148,7 +1171,7 @@ function applyWorld(d){
   picks=d.pk.map(a=>({x:a[0],y:a[1],kind:a[2]?'ammo':'hp',l:a[3]}));
   const keep=(pend,list,rad)=>pend.filter(o=>time-o.pend<2.5&&!list.some(q=>Math.hypot(q.x-o.x,q.y-o.y)<rad));   // lo que coloqué y el anfitrión aún no ha confirmado
   net.pb=keep(net.pb,barrels,8);net.pm=keep(net.pm,mines,10);barrels.push(...net.pb);mines.push(...net.pm); }
-function clientUpdate(dt){ time+=dt; if(state==='play')localInput(); else{me.inp.mx=me.inp.my=0;me.inp.fire=false;}
+function clientUpdate(dt){ time+=dt; if(state==='play'&&!net.hp)localInput(); else{me.inp.mx=me.inp.my=0;me.inp.fire=false; if(net.hp)bannerT=Math.max(bannerT,1.2);}
   P=me; me.cd-=dt;me.dcd-=dt; if(!me.dead){ movePlayer(dt); if(me.inp.fire)fire(); }                 // se mueve, dispara y calcula impactos al momento
   myB=stepBullets(myB,dt);
   net.fT-=dt; if(net.batch&&net.fT<=0&&net.conn){ net.fT=.1; const b=net.batch;net.batch=null;b.t='f';b.b=++net.bn;net.unacked.push({b:b.b,s:b.s,d:b.d}); try{net.conn.send(b);}catch(_){} }
