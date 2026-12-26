@@ -104,11 +104,16 @@
   #llist{white-space:pre-line}
   #upd{position:fixed;left:0;right:0;bottom:0;z-index:30;min-width:0;width:100%;background:var(--sangre);color:#fff;box-shadow:none;font-size:15px;padding:12px}
 
-  /* ---- menú: panel a la izquierda, partida en vivo detrás ---- */
-  #menu{align-items:stretch;justify-content:flex-start;flex-direction:row;padding:0;background:none;overflow:hidden;text-align:left}
-  #panel{width:clamp(320px,38vw,430px);height:100%;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;display:flex;flex-direction:column;gap:14px;
-    padding:calc(22px + var(--st)) 22px calc(14px + var(--sb)) calc(22px + var(--sl));background:var(--lodo);
-    border-right:4px solid #2c3d14;box-shadow:10px 0 0 rgba(0,0,0,.35)}
+  /* ---- menú y sala: tarjeta centrada; la partida de fondo es solo ambiente ---- */
+  #menu{background:rgba(14,16,10,.66);padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl))}
+  #panel,#lbox{background:var(--lodo);border:4px solid #2c3d14;box-shadow:10px 10px 0 rgba(0,0,0,.45);text-align:left}
+  #panel{width:min(900px,100%);display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;padding:22px 28px 16px}
+  #panel>.top,#panel>.lead,#panel>#invite,#panel>.foot{grid-column:1/-1}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .col h2{margin:0;font-size:18px;color:var(--ambar)}
+  #lbox{width:min(640px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 24px;text-align:center}
+  #lbox .field{width:100%;text-align:left}#lbox>.pick{justify-content:center}
+  .client #lmaps .opt{pointer-events:none}.client #lmaps .opt:not(.sel){opacity:.4}
   .lead{color:#c9cdb8}
   .field{display:flex;flex-direction:column;gap:6px}
   .lab{font-size:13px;color:#c9cdb8}
@@ -116,13 +121,13 @@
   .opt{flex:1 1 0;min-width:64px;border:3px solid var(--oxido);background:var(--tierra);color:var(--hueso);font-size:13px;font-weight:700;
     padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:3px}
   .opt.sel{border-color:var(--ambar);background:#46401a}
-  .opt img{width:36px;height:42px}#maps .opt img{width:40px;height:40px}
+  .opt img{width:36px;height:42px}#maps .opt img,#lmaps .opt img{width:40px;height:40px}
   .opt small{font-weight:400;font-size:11px;line-height:1.15;color:#c9cdb8}
-  #play,#invite{width:100%;min-width:0}
+  #play,#invite,#mkroom{width:100%;min-width:0}
   #invite{display:none}
   #online{align-items:stretch;flex-wrap:nowrap}
   #online .main{flex:1 1 auto;box-shadow:3px 3px 0 #6b5310}
-  #code{flex:0 1 104px;min-width:0;width:104px;font-size:17px;font-weight:700;text-align:center;text-transform:uppercase;border:3px solid var(--oxido);
+  #code{flex:1 1 104px;min-width:0;width:104px;font-size:17px;font-weight:700;text-align:center;text-transform:uppercase;border:3px solid var(--oxido);
     background:var(--tierra);color:var(--hueso);padding:6px 4px;user-select:text;-webkit-user-select:text}
   #code::placeholder{color:#8a8f78;text-transform:none;font-weight:400;font-size:14px}
   #nstat{color:var(--ambar);font-size:14px}#nstat:empty{display:none}
@@ -130,14 +135,15 @@
   summary{cursor:pointer;font-weight:700;list-style-position:inside}
   #howl{margin:8px 0 0;padding-left:18px;color:#c9cdb8;font-size:14px}#howl li{margin-bottom:4px}
   .foot{margin-top:auto;display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#8a8f78;padding-top:6px}
-  @media (max-width:640px){#panel{width:100%;border-right:0;box-shadow:none;background:rgba(20,22,15,.92)}}
+  @media (max-width:560px){#panel{grid-template-columns:1fr}}
   @media (max-width:1100px){#bar{gap:2px}#bar .slot{width:36px;border-width:2px;padding-top:6px;font-size:10px;letter-spacing:-.4px;overflow:hidden}#bar .slot img{width:30px;height:15px}}
   @media (max-width:700px){#bar .slot{width:32px}#bar .slot img{width:26px;height:13px}}
   @media (max-width:640px){#pbtn,#fbtn{top:calc(58px + var(--st))}}
   @media (max-height:500px){
     #dep{top:calc(58px + var(--st));gap:5px}#dep .slot{width:50px;height:50px}#dep .slot img{width:30px;height:30px}
     .screen{gap:8px;padding:10px}h2{font-size:24px}button.main{padding:8px 20px;font-size:16px}
-    #panel{width:clamp(350px,45vw,430px);gap:6px;padding:calc(8px + var(--st)) 14px calc(4px + var(--sb)) calc(14px + var(--sl))}
+    #menu{padding:6px calc(8px + var(--sr)) 6px calc(8px + var(--sl))}#panel{gap:6px 20px;padding:8px 16px 6px}.col{gap:6px}.col h2{font-size:14px}
+    #lbox{gap:6px;padding:8px 16px}#lcode{font-size:24px}
     #online .main{padding:6px 8px;font-size:13px;white-space:nowrap}#code{flex-basis:76px;width:76px;font-size:14px;padding:4px 2px}
     #play{padding:7px 20px}.foot{padding-top:0}summary{font-size:14px}
     .logo{max-width:230px}.lead,.opt small{display:none}
@@ -173,18 +179,24 @@
     <div class="top"><img class="logo" alt=""><button id="pchip" aria-label="Perfil y logros"><img alt=""><span class="pt"><span id="pname">Perfil</span><small id="pach"></small></span></button></div>
     <p class="lead">Zombis en pixel art que llegan por oleadas. Aguanta solo o con hasta tres amigos.</p>
     <button class="main" id="invite"></button>
-    <div class="field"><span class="lab">Personaje</span><div class="pick" id="heroes"></div></div>
-    <div class="field"><span class="lab">Mapa</span><div class="pick" id="maps"></div></div>
-    <button class="main" id="play">Jugar solo</button>
-    <div class="field"><span class="lab">Con amigos</span>
+    <section class="col">
+      <h2>Jugar solo</h2>
+      <div class="field"><span class="lab">Personaje</span><div class="pick" id="heroes"></div></div>
+      <div class="field"><span class="lab">Mapa</span><div class="pick" id="maps"></div></div>
+      <button class="main" id="play">Empezar partida</button>
+    </section>
+    <section class="col">
+      <h2>Jugar con amigos</h2>
+      <button class="main alt" id="mkroom">Crear sala</button>
       <div class="pick" id="online">
-        <button class="main alt sm" id="mkroom">Crear sala</button>
-        <input id="code" maxlength="5" placeholder="Código" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input id="code" maxlength="5" placeholder="Código de una sala" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <button class="main alt sm" id="join">Unirse</button>
-      </div></div>
-    <p id="nstat" role="status"></p>
-    <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
-    <div class="foot"><span id="best"></span><span id="ver">v3.5</span></div>
+      </div>
+      <p class="lab">El personaje y el mapa se eligen dentro de la sala.</p>
+      <p id="nstat" role="status"></p>
+      <details><summary>Cómo se juega</summary><ul id="howl"></ul></details>
+    </section>
+    <div class="foot"><span id="best"></span><span id="ver">v3.6</span></div>
   </div>
   <button class="main" id="upd" style="display:none">Hay una versión nueva: toca para actualizar</button>
 </main>
@@ -202,14 +214,16 @@
 </div>
 <div id="toast" role="status"><img alt=""><span class="tt"><span>Logro conseguido</span><b></b></span></div>
 <div class="screen" id="lobby">
-  <h2>Sala online</h2>
-  <p class="big">Código: <span id="lcode"></span></p>
-  <p id="llist"></p>
-  <p id="lhint"></p>
-  <button class="main alt" id="lshare">Compartir enlace</button>
-  <p id="llink"></p>
-  <button class="main" id="lstart">Empezar</button>
-  <button class="main alt" id="lleave">Salir</button>
+  <div id="lbox">
+    <h2>Sala online</h2>
+    <p class="big">Código: <span id="lcode"></span></p>
+    <p id="llist"></p>
+    <div class="field"><span class="lab">Tu personaje</span><div class="pick" id="lheroes"></div></div>
+    <div class="field"><span class="lab" id="lmaplab">Mapa</span><div class="pick" id="lmaps"></div></div>
+    <p id="lhint"></p>
+    <div class="pick"><button class="main" id="lstart">Empezar</button><button class="main alt sm" id="lshare">Compartir enlace</button><button class="main alt sm" id="lleave">Salir</button></div>
+    <p id="llink"></p>
+  </div>
 </div>
 <div class="screen" id="pause">
   <h2>Pausa</h2>
@@ -620,7 +634,7 @@ function noise(d,v=.3,fq=1200){ if(demo)return; ev(['n',d,v,fq]); if(!AC)return;
 
 /* ---------- pantalla ---------- */
 let vw=0,vh=0,dpr=1,scale=1,cam={x:0,y:0},safeL=0,safeT=0,safeR=0;
-function resize(){ dpr=Math.min(window.devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;{const p=$('panel').offsetWidth;menuW=p<vw*.8?p:0;}
+function resize(){ dpr=Math.min(window.devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;menuW=0;
   cv.width=vw*dpr;cv.height=vh*dpr;
   scale=Math.max(1,Math.round(Math.sqrt(vw*vh)/600*dpr*PX))/(dpr*PX);   // píxeles de sprite enteros en pantalla
   const cs=getComputedStyle(document.documentElement);safeL=parseFloat(cs.getPropertyValue('--sl'))||0;safeT=parseFloat(cs.getPropertyValue('--st'))||0;safeR=parseFloat(cs.getPropertyValue('--sr'))||0; }
@@ -830,7 +844,7 @@ function gameOver(){ showOver(wave,score); if(net.role==='host')broadcast({t:'ov
 /* ---------- demostración: detrás del menú juega un bot con el personaje y el mapa elegidos ---------- */
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function startDemo(){ if(net.role||state!=='menu')return; newGame([{id:0,hero:selHero}],selMap,undefined,true); demo=true;demoT=0;
-  for(let i=1;i<5;i++)me.has[i]=true; me.w=1; wave=4;waveT=.2; menuW=$('panel').offsetWidth<vw*.8?$('panel').offsetWidth:0;
+  for(let i=1;i<5;i++)me.has[i]=true; me.w=1; wave=4;waveT=.2; menuW=0;
   if(calm)for(let i=0;i<260;i++)update(1/30); }                                  // con movimiento reducido: una escena fija
 function demoInput(){ demoT+=1/60; const t=nearest(520); me.w=1+((demoT/7|0)%4);
   for(let i=1;i<WEAPONS.length;i++)if(me.has[i]&&me.ammo[i]<10)me.ammo[i]=WEAPONS[i].ammo;
@@ -1046,7 +1060,7 @@ function draw(){ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#14160f';ctx.f
 
   // HUD
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(demo){ctx.fillStyle='rgba(14,16,10,.28)';ctx.fillRect(0,0,vw,vh);return;}
+  if(demo||state==='menu'||state==='lobby'){ctx.fillStyle='rgba(14,16,10,.28)';ctx.fillRect(0,0,vw,vh);return;}
   const L=12+safeL,T=12+safeT+(hudDown()?50:0),low=!P.dead&&state==='play'&&P.hp<=P.maxhp*.35;
   if(low){ const a=calm?.3:.2+.22*(1+Math.sin(time*(P.hp<=P.maxhp*.18?11:7)))/2*2,g=ctx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.38,vw/2,vh/2,Math.max(vw,vh)*.72);
     g.addColorStop(0,'rgba(226,59,59,0)');g.addColorStop(1,'rgba(226,59,59,'+Math.min(.7,a)+')');ctx.fillStyle=g;ctx.fillRect(0,0,vw,vh);
@@ -1144,13 +1158,20 @@ $('lshare').onclick=()=>{ const url=roomLink(),done=t=>{$('llink').textContent=t
 $('pbtn').onclick=()=>setState('pause');
 $('best').textContent=best?'Récord '+best:'';
 let ready=false;
-function picker(id,items,key,cur,thumb,sub){ const box=$(id),btns=items.map((it,i)=>{const b=document.createElement('button');b.className='opt';
-    b.innerHTML='<img src="'+thumb(it)+'" alt="">'+it.name+(sub?'<small>'+sub(it)+'</small>':'');
-    b.onclick=()=>{LS.set(key,i);set(i);};box.appendChild(b);return b;});
-  const set=i=>{btns.forEach((b,k)=>{b.classList.toggle('sel',k===i);b.setAttribute('aria-pressed',k===i);});if(key==='hp_hero')selHero=i;else selMap=i;if(ready)renderProfile();if(key==='hp_hero'&&ready&&net.role==='client'&&net.conn)try{net.conn.send({t:'hello',hero:i});}catch(_){}if(ready&&state==='menu')startDemo();};set(cur); }
-picker('heroes',HEROES,'hp_hero',selHero,h=>h.spr.down.a.toDataURL(),h=>h.desc);
-picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
-  x.fillStyle=m.floor;x.fillRect(0,0,N,N);x.fillStyle=m.wall.c[0];for(const[a,b,w,h]of m.walls)x.fillRect(a,b,w,h);return c.toDataURL();});
+const PK={hp_hero:[],hp_map:[]}; let lobMap=null;                // lobMap: mapa que ha elegido el anfitrión, visto por un invitado
+function pickSync(){ const m=net.role==='client'&&lobMap!=null?lobMap:selMap,mark=(b,on)=>{b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);};
+  PK.hp_hero.forEach(bs=>bs.forEach((b,k)=>mark(b,k===selHero))); PK.hp_map.forEach((bs,j)=>bs.forEach((b,k)=>mark(b,k===(j?m:selMap)))); }
+function pickSet(key,i){ if(key==='hp_map'&&net.role==='client')return;            // el mapa lo decide el anfitrión
+  LS.set(key,i); if(key==='hp_hero')selHero=i;else selMap=i; pickSync(); renderProfile();
+  if(key==='hp_hero'&&net.role==='client'&&net.conn)try{net.conn.send({t:'hello',hero:i});}catch(_){}
+  if(net.role==='host'&&state==='lobby')showLobby();
+  if(state==='menu')startDemo(); }
+function picker(id,items,key,thumb,sub){ const box=$(id); PK[key].push(items.map((it,i)=>{ const b=document.createElement('button');b.className='opt';
+    b.innerHTML='<img src="'+thumb(it)+'" alt="">'+it.name+(sub?'<small>'+sub(it)+'</small>':''); b.onclick=()=>pickSet(key,i); box.appendChild(b); return b; })); }
+{ const th=h=>h.spr.down.a.toDataURL(),tm=m=>{const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
+    x.fillStyle=m.floor;x.fillRect(0,0,N,N);x.fillStyle=m.wall.c[0];for(const[a,b,w,h]of m.walls)x.fillRect(a,b,w,h);return c.toDataURL();};
+  picker('heroes',HEROES,'hp_hero',th,h=>h.desc); picker('maps',MAPS,'hp_map',tm);            // menú (primero: índice 0)
+  picker('lheroes',HEROES,'hp_hero',th,h=>h.desc); picker('lmaps',MAPS,'hp_map',tm); pickSync(); }
 
 /* ---------- online: cooperativo con código de sala (Firebase Realtime Database como servidor intermedio) ----------
    Todos los mensajes pasan por la base de datos, así que funciona entre redes distintas (wifi, datos móviles...).
@@ -1158,7 +1179,7 @@ picker('maps',MAPS,'hp_map',selMap,m=>{const c=document.createElement('canvas');
    y publica posición, puntería y disparo. Estructura: rooms/CODIGO/{meta, s (estado), m (mensajes), c/ID (invitados)}. */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',ROOM='hordapixel-',TN=Object.keys(ETYPES),TI={};TN.forEach((t,i)=>TI[t]=i);
 const netStatus=t=>{$('nstat').textContent=t||'';};
-const VER='3.5';
+const VER='3.6';
 // si la web tiene una versión más nueva que la que está abierta, se ofrece actualizar (versiones distintas no se ven entre sí)
 function checkVersion(){ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j&&j.v&&j.v!==VER){const b=$('upd');b.style.display='block';
   b.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};} }).catch(()=>{}); }
@@ -1219,13 +1240,14 @@ function leaveRoom(){ const was=net.role,room=net.room,key=net.key; LS.set('hp_r
   net.offs=[];
   if(room)try{ if(was==='host'){room.child('meta/on').onDisconnect().cancel();room.remove();}
                else if(key){const c=room.child('c/'+key);c.onDisconnect().cancel();c.remove();} }catch(_){}
-  net.role=null;net.room=null;net.conns=[];net.conn=null;net.code='';net.key='';
+  net.role=null;net.room=null;net.conns=[];net.conn=null;net.code='';net.key='';lobMap=null;pickSync();
   document.body.classList.remove('client'); }
 const lobbyList=()=>[(cleanNick(prof.nick)||'Jugador 1')+': '+HEROES[selHero].name+' (anfitrión)'].concat(net.conns.map((c,i)=>(c.nick||'Jugador '+(i+2))+': '+HEROES[c.hero].name));
 function showLobby(list){ const host=net.role==='host';
-  if(host){ list=lobbyList(); broadcast({t:'lobby',code:net.code,list}); }
+  if(host){ list=lobbyList(); broadcast({t:'lobby',code:net.code,list,map:selMap}); }
   $('lcode').textContent=net.code; $('llist').textContent=(list||[]).map(String).join('\n');
-  $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores) y vuelve a esta pantalla: mientras el juego esté minimizado no pueden entrar. Mapa: '+MAPS[selMap].name+'.':'Esperando a que el anfitrión empiece…';
+  $('lhint').textContent=host?'Pasa el código o el enlace a tus amigos (hasta 4 jugadores) y vuelve a esta pantalla: mientras el juego esté minimizado no pueden entrar.':'Esperando a que el anfitrión empiece…';
+  $('lmaplab').textContent=host?'Mapa':'Mapa (lo elige el anfitrión)'; pickSync();
   $('llink').textContent=host?roomLink():'';
   setState('lobby'); }
 /* La sala conserva su código: si el móvil corta la conexión al minimizar, Firebase reconecta solo;
@@ -1249,7 +1271,7 @@ async function hostRoom(fixed){ netStatus(fixed?'Recuperando tu sala '+fixed+'�
     const playing=state==='play'||state==='pause',back=!dup&&playing?players.find(p=>p.left&&p.uid===v.uid):null;   // back: se le cortó la conexión y vuelve
     const c={conn,key,uid:v.uid,nick:cleanNick(v.nick),last:Date.now(),id:dup?dup.id:back?back.id:++net.nextId,hero:clamp(v.hero|0,0,HEROES.length-1)}; net.conns.push(c);
     if(playing)joinMid(c); else if(state==='lobby')showLobby();
-    else conn.send({t:'lobby',code:net.code,list:lobbyList()});
+    else conn.send({t:'lobby',code:net.code,list:lobbyList(),map:selMap});
     listen(cref.child('hb'),'value',()=>{c.last=Date.now();});
     listen(cref.child('i'),'value',x=>{ const t=x.val(); if(typeof t==='string'){c.last=Date.now();try{hostData(c,JSON.parse(t));}catch(_){}} });
     listen(cref.child('q'),'child_added',x=>{ try{hostData(c,JSON.parse(x.val()));}catch(_){} x.ref.remove(); }); });
@@ -1330,7 +1352,7 @@ async function joinRoom(code){ if(code.length<5)return netStatus('Escribe el có
 let rejoin=null;                                                  // niveles de arma guardados durante una reconexión
 function clientData(d){ if(!d||typeof d!=='object'||net.role!=='client')return;
   switch(d.t){
-    case 'lobby': clearTimeout(net.joinT); netStatus(''); net.code=d.code; showLobby(d.list); break;
+    case 'lobby': clearTimeout(net.joinT); netStatus(''); net.code=d.code; lobMap=clamp(d.map|0,0,MAPS.length-1); showLobby(d.list); break;
     case 'no':    { const why=d.why; leaveRoom(); setState('menu'); netStatus(why); } return;
     case 'start': net.myId=d.id; net.hp=false; netStatus(''); goFull(); newGame([{id:d.id,hero:d.hero===undefined?selHero:d.hero}],d.map,d.k);
                   if(rejoin&&rejoin.code===net.code&&Date.now()-rejoin.t<90000){ me.lv=rejoin.lv;me.xp=rejoin.xp;me.st=me.lv.map((l,i)=>calcW(i,l));hudW(); } rejoin=null; break;
